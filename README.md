@@ -19,7 +19,8 @@ npm run dev
 
 | Variable | Para qué |
 | --- | --- |
-| `DATABASE_URL` | Conexión a PostgreSQL |
+| `DATABASE_URL` | Conexión a PostgreSQL que usa la app |
+| `DIRECT_URL` | Opcional. Conexión que usa `npm run db:push`; si falta se usa `DATABASE_URL` |
 | `JWT_SECRET` | Firma de las sesiones. **Obligatoria en producción** (si falta se usa un valor por defecto inseguro) |
 | `RESEND_API_KEY` | Envío de emails (contacto y recuperar contraseña) |
 | `NEXT_PUBLIC_BASE_URL` | URL pública, se usa en el link de recuperar contraseña |
@@ -29,6 +30,16 @@ npm run dev
 1. En Vercel, importá `altiora-software/wolfGymJujuy`. Framework: Next.js (se detecta solo).
 2. En **Settings → Environment Variables** cargá `DATABASE_URL`, `JWT_SECRET`, `RESEND_API_KEY` y `NEXT_PUBLIC_BASE_URL`.
 3. El build corre `prisma generate && next build`. Los cambios del esquema se aplican aparte con `npm run db:push` apuntando a la base de producción.
+
+## Base de datos en Supabase
+
+La app usa Supabase solo como base Postgres (no usa Supabase Auth ni su cliente JS).
+
+1. En Supabase, botón **Connect** del proyecto, copiá las dos cadenas del pooler:
+   - **Transaction pooler** (puerto 6543) → `DATABASE_URL`. Es la que va en Vercel.
+   - **Session pooler** (puerto 5432) → `DIRECT_URL`. Es la que usa `npm run db:push`.
+2. Ponelas en `.env` y corré `npm run db:push` y `npm run crear-admin`.
+3. En Vercel alcanza con cargar `DATABASE_URL` (la de 6543).
 
 ## Roles y cómo entra cada uno
 
