@@ -1,13 +1,13 @@
 // src/app/api/auth/forgot-password/route.ts
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { MENSAJE_SIN_MAIL, obtenerResend } from "@/lib/mail";
 import prisma from "@/lib/prisma";
 import { randomUUID } from "crypto";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export async function POST(req: Request) {
   try {
+    const resend = obtenerResend();
+    if (!resend) return NextResponse.json({ message: MENSAJE_SIN_MAIL }, { status: 503 });
     const { email } = await req.json();
     if (!email) return NextResponse.json({ message: "Email requerido" }, { status: 400 });
 

@@ -17,7 +17,6 @@ type Resultado = {
     dia: number;
     delDia: { titulo: string | null; ejercicios: EjercicioVista[] } | null;
   } | null;
-  redirect: string;
 };
 
 type Estado = { tipo: "teclado" } | { tipo: "cargando" } | { tipo: "ok"; datos: Resultado } | { tipo: "error"; mensaje: string };
@@ -43,12 +42,11 @@ export default function IngresoDni() {
     };
   }, []);
 
-  const reiniciar = useCallback(async (cerrar = true) => {
+  // El kiosco no abre sesión: solo marca el ingreso y vuelve al teclado.
+  const reiniciar = useCallback(() => {
     if (timer.current) clearInterval(timer.current);
     setDni("");
     setEstado({ tipo: "teclado" });
-    // La pantalla es compartida: cerramos la sesión de la persona anterior
-    if (cerrar) await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
   }, []);
 
   const cuentaRegresiva = useCallback(
@@ -78,7 +76,7 @@ export default function IngresoDni() {
     }
     setEstado({ tipo: "cargando" });
     try {
-      const res = await fetch("/api/auth/dni", {
+      const res = await fetch("/api/ingreso", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dni }),
@@ -183,7 +181,7 @@ export default function IngresoDni() {
             </div>
             <h2 className="mt-6 text-2xl font-bold">No pudimos registrar tu ingreso</h2>
             <p className="mt-3 text-lg text-red-100/80">{estado.mensaje}</p>
-            <button onClick={() => reiniciar(false)} className="mt-8 w-full rounded-2xl bg-white/10 py-4 text-lg font-semibold hover:bg-white/15">
+            <button onClick={() => reiniciar()} className="mt-8 w-full rounded-2xl bg-white/10 py-4 text-lg font-semibold hover:bg-white/15">
               Volver a intentar ({restante})
             </button>
           </div>
@@ -251,10 +249,7 @@ function Bienvenida({ datos, restante, onListo }: { datos: Resultado; restante: 
         )}
 
         <div className="mt-8 grid gap-3">
-          <a href={datos.redirect} className="rounded-2xl bg-red-600 py-4 text-lg font-semibold transition hover:bg-red-500">
-            {esEntrenador ? "Ir a mis alumnos" : "Ver mi panel"}
-          </a>
-          <button onClick={onListo} className="rounded-2xl bg-white/10 py-4 text-lg font-semibold transition hover:bg-white/15">
+          <button onClick={onListo} className="rounded-2xl bg-red-600 py-4 text-lg font-semibold transition hover:bg-red-500">
             Listo ({restante})
           </button>
         </div>

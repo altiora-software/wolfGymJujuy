@@ -22,7 +22,7 @@ npm run dev
 | `DATABASE_URL` | Conexión a PostgreSQL que usa la app |
 | `DIRECT_URL` | Opcional. Conexión que usa `npm run db:push`; si falta se usa `DATABASE_URL` |
 | `JWT_SECRET` | Firma de las sesiones. **Obligatoria en producción** (si falta se usa un valor por defecto inseguro) |
-| `RESEND_API_KEY` | Envío de emails (contacto y recuperar contraseña) |
+| `RESEND_API_KEY` | Opcional. Envío de emails (contacto y recuperar contraseña). Sin ella la app funciona y esos envíos avisan que no están configurados |
 | `NEXT_PUBLIC_BASE_URL` | URL pública, se usa en el link de recuperar contraseña |
 
 ## Despliegue en Vercel
@@ -43,11 +43,13 @@ La app usa Supabase solo como base Postgres (no usa Supabase Auth ni su cliente 
 
 ## Roles y cómo entra cada uno
 
+`/ingreso` es el kiosco de la entrada: con el DNI marca la asistencia, avisa el vencimiento y muestra la rutina del día, pero **no abre ninguna sesión**. Para ver su panel, cada cliente o entrenador entra desde `/login` con su DNI en su propio celular.
+
 | Rol | Cómo ingresa | Qué ve |
 | --- | --- | --- |
 | **Administrador** | `/login` con email y contraseña | `/dashboard/admin`: resumen, clientes, entrenadores, pagos, ingresos, rutinas y administradores |
-| **Entrenador** | `/ingreso` con su DNI | `/dashboard/trainer`: alumnos, quién vino hoy y editor de rutinas |
-| **Cliente** | `/ingreso` con su DNI | `/dashboard/user`: su cuota, su rutina semanal y sus pagos |
+| **Entrenador** | `/login` con su DNI | `/dashboard/trainer`: alumnos, quién vino hoy y editor de rutinas |
+| **Cliente** | `/login` con su DNI | `/dashboard/user`: su cuota, su rutina semanal y sus pagos |
 
 ### Pantalla de ingreso (`/ingreso`)
 

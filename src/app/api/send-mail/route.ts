@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
-
-const resend = new Resend("apikey"); // ✅ reemplazar por tu API Key real
+import { MENSAJE_SIN_MAIL, obtenerResend } from "@/lib/mail";
 
 export async function POST(req: Request) {
   try {
+    const resend = obtenerResend();
+    if (!resend) return NextResponse.json({ success: false, error: MENSAJE_SIN_MAIL }, { status: 503 });
     const { name, phone, message } = await req.json();
 
     const response = await resend.emails.send({
