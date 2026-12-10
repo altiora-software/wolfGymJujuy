@@ -4,8 +4,9 @@ import prisma from "@/lib/prisma";
 
 export async function POST(req: Request) {
   try {
-    console.log('req', req);
-    const { email, password, name, role } = await req.json();
+    const { email, password, name } = await req.json();
+    // El registro público siempre crea clientes; los roles los asigna el administrador.
+    const role = "USER" as const;
 
     if (!email || !password || !name ) {
       return NextResponse.json(
@@ -46,7 +47,8 @@ export async function POST(req: Request) {
         role: newUser.role,
       },
     });
-  } catch (error: any) {
+  } catch (errorRaw) {
+    const error = errorRaw as Error;
     return NextResponse.json(
       { success: false, message: error.message || "Error del servidor." },
       { status: 500 }

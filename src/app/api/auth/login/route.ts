@@ -1,9 +1,8 @@
+// Login con email y contraseña (pensado para el administrador).
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import prisma from "@/lib/prisma";
-
-const JWT_SECRET = process.env.JWT_SECRET || "secret_key";
+import { firmarSesion, rutaInicio, setCookieSesion } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -12,60 +11,32 @@ export async function POST(req: Request) {
     const { email, password } = await req.json();
 
     if (!email || !password) {
+      return NextResponse.json({ success: false, message: "Completá email y contraseña." }, { status: 400 });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: String(email).trim().toLowerCase() } });
+
+    if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
+      return NextResponse.json({ success: false, message: "Email o contraseña incorrectos." }, { status: 401 });
+    }
+
+    if (!user.activo && user.role !== "ADMIN") {
       return NextResponse.json(
-        { success: false, message: "Completa todos los campos." },
-        { status: 400 }
+        { success: false, message: "Tu cuenta no está habilitada. Consultá en recepción." },
+        { status: 403 }
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
-
-    if (!user) {
-      return NextResponse.json(
-        { success: false, message: "Correo no registrado." },
-        { status: 401 }
-      );
-    }
-
-    const passwordMatch = await bcrypt.compare(password, user.password);
-
-    if (!passwordMatch) {
-      return NextResponse.json(
-        { success: false, message: "Contraseña incorrecta." },
-        { status: 401 }
-      );
-    }
-
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    const response = NextResponse.json({
+    const token = await firmarSesion({ id: user.id, name: user.name, role: user.role });
+    const res = NextResponse.json({
       success: true,
-      message: "Inicio de sesión exitoso.",
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-      token,
+      redirect: rutaInicio(user.role),
+      user: { id: user.id, name: user.name, role: user.role },
     });
-
-    // Opcional: enviar JWT como cookie
-    response.cookies.set("token", token, {
-      httpOnly: true,
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 días
-    });
-
-    return response;
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, message: error.message || "Error interno del servidor." },
-      { status: 500 }
-    );
+    setCookieSesion(res, token);
+    return res;
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ success: false, message: "Error interno del servidor." }, { status: 500 });
   }
 }

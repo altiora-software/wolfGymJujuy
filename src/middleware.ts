@@ -1,50 +1,42 @@
 // src/middleware.ts
+// Protege los paneles según el rol guardado en la sesión.
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
-// Reemplazá este secret por el que usás para firmar el token
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "secret_key");
+
+const inicioPorRol: Record<string, string> = {
+  ADMIN: "/dashboard/admin",
+  TRAINER: "/dashboard/trainer",
+  USER: "/dashboard/user",
+};
 
 export async function middleware(request: NextRequest) {
   const token = request.cookies.get("token")?.value;
+  const login = new URL("/login", request.url);
 
-  // Si no hay token, redirigir al login
-  if (!token) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
+  if (!token) return NextResponse.redirect(login);
 
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-
     const role = payload.role as "ADMIN" | "TRAINER" | "USER";
-
     const pathname = request.nextUrl.pathname;
 
-    // Protegemos según rol
-    if (pathname.startsWith("/dashboard/admin") && role !== "ADMIN") {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
+    const permitido =
+      (pathname.startsWith("/dashboard/admin") && role === "ADMIN") ||
+      // El administrador también puede entrar al panel de entrenadores para armar rutinas
+      (pathname.startsWith("/dashboard/trainer") && (role === "TRAINER" || role === "ADMIN")) ||
+      (pathname.startsWith("/dashboard/user") && role === "USER");
 
-    if (pathname.startsWith("/dashboard/trainer") && role !== "TRAINER") {
-      return NextResponse.redirect(new URL("/login", request.url));
+    if (!permitido) {
+      return NextResponse.redirect(new URL(inicioPorRol[role] ?? "/login", request.url));
     }
-
-    if (pathname.startsWith("/dashboard/user") && role !== "USER") {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-
     return NextResponse.next();
-  } catch (error) {
-    console.error("Token inválido:", error);
-    return NextResponse.redirect(new URL("/login", request.url));
+  } catch {
+    return NextResponse.redirect(login);
   }
 }
 
-// Solo aplicamos el middleware a las rutas necesarias
 export const config = {
-  matcher: [
-    "/dashboard/admin/:path*",
-    "/dashboard/trainer/:path*",
-    "/dashboard/user/:path*",
-  ],
+  matcher: ["/dashboard/:path*"],
 };
