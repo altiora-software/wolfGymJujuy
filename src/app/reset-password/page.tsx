@@ -1,11 +1,20 @@
 // src/app/reset-password/page.tsx
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
 export default function ResetPasswordPage() {
+  // useSearchParams necesita un Suspense para que Next pueda compilar la página
+  return (
+    <Suspense fallback={null}>
+      <ResetPasswordForm />
+    </Suspense>
+  );
+}
+
+function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
@@ -41,7 +50,8 @@ export default function ResetPasswordPage() {
       setConfirmPassword("");
 
       setTimeout(() => router.push("/login"), 2500);
-    } catch (err: any) {
+    } catch (errRaw) {
+    const err = errRaw as Error;
       setError(err.message);
     }
   };

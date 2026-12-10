@@ -30,7 +30,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ message: "Contraseña actualizada correctamente" });
-  } catch (error: any) {
+  } catch (errorRaw) {
+    const error = errorRaw as Error;
     console.error(error);
     return NextResponse.json({ message: error.message || "Error interno" }, { status: 500 });
   }

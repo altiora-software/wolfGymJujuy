@@ -23,7 +23,8 @@ export default function ForgotPasswordPage() {
       if (!res.ok) throw new Error(data.message || "Algo salió mal.");
 
       setSubmitted(true);
-    } catch (err: any) {
+    } catch (errRaw) {
+    const err = errRaw as Error;
       setError(err.message);
     }
   };

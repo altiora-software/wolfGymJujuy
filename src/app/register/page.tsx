@@ -34,7 +34,8 @@ export default function RegisterPage() {
       setTimeout(() => {
         router.push("/login");
       }, 2500); // Espera 2.5 segundos antes de redirigir
-    } catch (err: any) {
+    } catch (errRaw) {
+    const err = errRaw as Error;
       setError(err.message);
     }
   };

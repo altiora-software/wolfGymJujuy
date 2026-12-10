@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       where: { token },
     });
 
-    if (!tokenRecord || tokenRecord.expires < new Date()) {
+    if (!tokenRecord || tokenRecord.expiresAt < new Date()) {
       return NextResponse.json({ success: false, message: "Token inválido o expirado." }, { status: 400 });
     }
 
@@ -35,7 +35,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ success: true, message: "Contraseña actualizada exitosamente." });
-  } catch (error: any) {
+  } catch (errorRaw) {
+    const error = errorRaw as Error;
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }

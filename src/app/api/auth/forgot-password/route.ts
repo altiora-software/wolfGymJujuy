@@ -48,7 +48,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ message: "Enlace enviado si el correo está registrado." });
-  } catch (err: any) {
+  } catch (errRaw) {
+    const err = errRaw as Error;
     return NextResponse.json({ message: err.message }, { status: 500 });
   }
 }
