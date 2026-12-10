@@ -7,6 +7,7 @@ import Link from "next/link";
 
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const toggleMenu = () => {
@@ -24,12 +25,25 @@ const Navbar: React.FC = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // La barra arranca transparente sobre el hero y se vuelve sólida al scrollear
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const links = ["Inicio", "Membresia", "Nosotros", "Contacto"];
+  const etiqueta = (item: string) => (item === "Membresia" ? "Membresías" : item);
 
   return (
-    <nav className="fixed w-full z-50 bg-gray-900/70 backdrop-blur-sm">
+    <nav
+      className={`fixed w-full z-50 transition-all duration-500 ${
+        scrolled ? "bg-neutral-950/85 backdrop-blur-md shadow-lg shadow-black/30 border-b border-white/5" : "bg-transparent"
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+        <div className={`flex items-center justify-between transition-all duration-500 ${scrolled ? "h-16" : "h-20"}`}>
           {/* LOGO */}
           <div className="flex items-center">
             <Image
@@ -37,7 +51,7 @@ const Navbar: React.FC = () => {
               alt="Wolf Gym"
               width={120}
               height={30}
-              className="h-12 w-auto"
+              className="h-12 w-auto transition-transform duration-500 hover:scale-110"
             />
           </div>
 
@@ -47,22 +61,24 @@ const Navbar: React.FC = () => {
               <Link
                 key={item}
                 href={`#${item.toLowerCase()}`}
-                className="text-white hover:text-red-500 text-sm font-semibold transition"
+                className="group relative text-white/90 hover:text-white text-sm font-semibold transition"
               >
-                {item}
+                {etiqueta(item)}
+                <span className="absolute -bottom-1 left-0 h-0.5 w-0 bg-red-500 transition-all duration-300 group-hover:w-full" />
               </Link>
             ))}
             <Link
               href="/tienda"
-              className="text-white hover:text-red-500 text-sm font-semibold transition"
+              className="group relative text-white/90 hover:text-white text-sm font-semibold transition"
             >
-              Tienda Online
+              Tienda online
+              <span className="absolute -bottom-1 left-0 h-0.5 w-0 bg-red-500 transition-all duration-300 group-hover:w-full" />
             </Link>
             <Link
               href="/login"
-              className="text-white hover:text-red-500 text-sm font-semibold transition"
+              className="rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-red-600/20 transition hover:scale-105 hover:bg-red-500"
             >
-              Login
+              Ingresar
             </Link>
           </div>
 
@@ -82,7 +98,7 @@ const Navbar: React.FC = () => {
       {/* Mobile Menu */}
       <div
         ref={menuRef}
-        className={`md:hidden fixed top-16 right-0 bg-gray-900 w-full z-40 transform transition-all duration-300 ease-out ${
+        className={`md:hidden fixed top-16 right-0 bg-neutral-950/95 backdrop-blur-md border-b border-white/5 w-full z-40 transform transition-all duration-300 ease-out ${
           isMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-10 pointer-events-none"
         }`}
       >
@@ -94,7 +110,7 @@ const Navbar: React.FC = () => {
               className="text-white hover:bg-gray-700 px-3 py-2 rounded-md text-sm font-medium"
               onClick={() => setIsMenuOpen(false)}
             >
-              {item}
+              {etiqueta(item)}
             </Link>
           ))}
           <Link
@@ -108,7 +124,7 @@ const Navbar: React.FC = () => {
             className="text-white hover:bg-red-600 bg-red-500 px-4 py-2 rounded-md text-sm font-semibold transition"
             onClick={() => setIsMenuOpen(false)}
           >
-            Iniciar sesión
+            Ingresar
           </Link>
         </div>
       </div>

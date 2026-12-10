@@ -8,23 +8,31 @@ import Navbar from "./components/Navbar";
 import Testimonials from "./components/Testimonials";
 import WhatsAppButton from "./components/Whatsapp";
 import Membership from "./components/Membership";
-
-//fuente
+import Reveal from "./components/Reveal";
+import ScrollProgress from "./components/ScrollProgress";
 
 export default function Home() {
   return (
-    <main className="bg-white">
+    <main className="bg-neutral-950">
+      <ScrollProgress />
       <Navbar />
       <Hero />
-      <AboutUs />
-      <Membership />
+      <Reveal>
+        <AboutUs />
+      </Reveal>
+      <Reveal>
+        <Membership />
+      </Reveal>
       <Features />
-      <ContactForm />
+      <Reveal efecto="zoom">
+        <ContactForm />
+      </Reveal>
       <Testimonials />
-      <LocationMap />
+      <Reveal>
+        <LocationMap />
+      </Reveal>
       <Footer />
       <WhatsAppButton />
-      {/* Aquí vendrían más secciones como Catálogo de Vinos, Ubicación, etc. */}
     </main>
   );
 }

@@ -88,7 +88,7 @@ const Membership: React.FC = () => {
               <button
                 key={i}
                 onClick={() => setSelectedPlan(plan)}
-                className="bg-[#2b2b2b] border border-red-800 text-white p-6 rounded-xl shadow-md hover:shadow-xl hover:scale-[1.04] transition-all font-semibold max-w-sm w-full mx-auto"
+                className="tarjeta-premium text-white p-6 rounded-2xl font-semibold max-w-sm w-full mx-auto"
               >
                 {plan.label}
               </button>

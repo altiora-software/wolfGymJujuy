@@ -23,3 +23,50 @@ body {
   background: var(--background);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ---------- Animaciones al hacer scroll (ver components/Reveal.tsx) ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.reveal[data-efecto="izquierda"] { transform: translateX(-48px); }
+.reveal[data-efecto="derecha"] { transform: translateX(48px); }
+.reveal[data-efecto="zoom"] { transform: scale(0.92); }
+.reveal.visible {
+  opacity: 1;
+  transform: none;
+  /* Sin esto, los modales "fixed" dentro de la sección quedarían mal posicionados */
+  will-change: auto;
+}
+
+/* Tarjetas con borde degradado que se enciende al pasar el mouse */
+.tarjeta-premium {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#1c1c1c, #1c1c1c) padding-box,
+    linear-gradient(135deg, rgba(220, 38, 38, 0.45), rgba(255, 255, 255, 0.06) 35%, rgba(255, 255, 255, 0.06) 65%, rgba(220, 38, 38, 0.3)) border-box;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+}
+.tarjeta-premium:hover {
+  transform: translateY(-8px);
+  background:
+    linear-gradient(#211c1c, #1c1c1c) padding-box,
+    linear-gradient(135deg, rgba(239, 68, 68, 0.95), rgba(255, 255, 255, 0.1) 35%, rgba(255, 255, 255, 0.1) 65%, rgba(249, 115, 22, 0.8)) border-box;
+  box-shadow: 0 25px 50px -12px rgba(220, 38, 38, 0.35);
+}
+
+/* Respetamos a quienes prefieren menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+}
