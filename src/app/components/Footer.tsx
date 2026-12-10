@@ -1,4 +1,4 @@
-import { Facebook, Instagram } from "lucide-react";
+import { FaFacebook, FaInstagram } from "react-icons/fa";
 import Link from "next/link";
 
 const Footer: React.FC = () => {
@@ -29,7 +29,7 @@ const Footer: React.FC = () => {
               rel="noopener noreferrer"
               className="hover:text-red-500"
             >
-              <Instagram />
+              <FaInstagram size={24} />
             </Link>
             <Link
               href="https://facebook.com/wolfgymjujuy"
@@ -37,7 +37,7 @@ const Footer: React.FC = () => {
               rel="noopener noreferrer"
               className="hover:text-red-500"
             >
-              <Facebook />
+              <FaFacebook size={24} />
             </Link>
           </div>
         </div>

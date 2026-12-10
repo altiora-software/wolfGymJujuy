@@ -52,7 +52,8 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ message: parsed.error.issues[0].message }, { status: 400 });
   }
-  const { password, ...datos } = parsed.data;
+  const { password, ...resto } = parsed.data;
+  const datos = { ...resto, role: resto.role ?? "USER", activo: resto.activo ?? true };
 
   if (datos.role === "ADMIN" && (!datos.email || !password)) {
     return NextResponse.json({ message: "Un administrador necesita email y contraseña." }, { status: 400 });

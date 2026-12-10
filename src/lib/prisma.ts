@@ -1,30 +1,20 @@
 // src/lib/prisma.ts
-// Cliente de Prisma compatible con Cloudflare Workers.
-//
-// En Workers no se puede reutilizar una conexión entre requests, así que creamos el
-// cliente por request (React `cache` lo comparte dentro del mismo request) y usamos
-// el adaptador de `pg` con maxUses: 1. Funciona igual en desarrollo local con Node.
-import { cache } from "react";
-import { PrismaClient } from "@prisma/client";
+// Una sola instancia de Prisma reutilizada entre invocaciones (recomendado en Vercel y en dev).
 import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@/generated/prisma/client";
 
-export const getDb = cache(() => {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("Falta la variable DATABASE_URL");
-  const adapter = new PrismaPg({ connectionString, maxUses: 1 });
-  return new PrismaClient({ adapter });
-});
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-/**
- * Atajo para usar `prisma.modelo.metodo()` como antes: cada acceso pide el cliente
- * del request actual.
- */
-const prisma = new Proxy({} as PrismaClient, {
-  get(_target, prop) {
-    const db = getDb();
-    const valor = Reflect.get(db, prop);
-    return typeof valor === "function" ? valor.bind(db) : valor;
-  },
-});
+function crearCliente() {
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  return new PrismaClient({
+    adapter,
+    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+  });
+}
+
+export const prisma = globalForPrisma.prisma ?? crearCliente();
+
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 export default prisma;

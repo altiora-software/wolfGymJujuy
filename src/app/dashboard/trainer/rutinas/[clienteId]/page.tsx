@@ -1,7 +1,7 @@
 "use client";
 // Editor de rutina semanal para un cliente.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Plus, Trash2 } from "lucide-react";
@@ -35,6 +35,8 @@ const EJERCICIOS_COMUNES = [
   "Plancha", "Abdominales crunch", "Elevación de piernas", "Bicicleta fija", "Cinta", "Remo ergómetro", "Burpees",
 ];
 
+const ordenar = (ds: DiaForm[]) => [...ds].sort((a, b) => ORDEN_SEMANA.indexOf(a.diaSemana) - ORDEN_SEMANA.indexOf(b.diaSemana));
+
 const ejercicioVacio = (): EjercicioForm => ({ nombre: "", series: "4", repeticiones: "10", peso: "", descanso: "60s", notas: "" });
 const diaVacio = (diaSemana: number): DiaForm => ({ diaSemana, titulo: "", ejercicios: [ejercicioVacio()] });
 
@@ -50,9 +52,11 @@ export default function EditorRutina() {
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
 
-  // Cargamos la rutina existente en el formulario
-  useEffect(() => {
-    if (!data) return;
+  // Cuando llegan datos nuevos del servidor, cargamos la rutina en el formulario
+  // (se ajusta el estado durante el render, como recomienda React, sin useEffect)
+  const [datosCargados, setDatosCargados] = useState<Respuesta | null>(null);
+  if (data && data !== datosCargados) {
+    setDatosCargados(data);
     const r = data.rutina;
     setNombre(r?.nombre ?? "Rutina de fuerza");
     setObjetivo(r?.objetivo ?? "");
@@ -70,9 +74,7 @@ export default function EditorRutina() {
     }));
     setDias(ds);
     setDiaActivo(ds.length ? ordenar(ds)[0].diaSemana : null);
-  }, [data]);
-
-  const ordenar = (ds: DiaForm[]) => [...ds].sort((a, b) => ORDEN_SEMANA.indexOf(a.diaSemana) - ORDEN_SEMANA.indexOf(b.diaSemana));
+  }
 
   const alternarDia = (d: number) => {
     setGuardado(false);

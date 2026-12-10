@@ -1,4 +1,4 @@
-// src/middleware.ts
+// src/proxy.ts (en Next 16 "middleware" pasó a llamarse "proxy")
 // Protege los paneles según el rol guardado en la sesión.
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
@@ -11,7 +11,7 @@ const inicioPorRol: Record<string, string> = {
   USER: "/dashboard/user",
 };
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const token = request.cookies.get("token")?.value;
   const login = new URL("/login", request.url);
 

@@ -33,9 +33,14 @@ export default function IngresoDni() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    setHora(new Date());
-    const t = setInterval(() => setHora(new Date()), 1000 * 15);
-    return () => clearInterval(t);
+    // El reloj arranca en el cliente (en el servidor no hay "hora actual" que mostrar)
+    const tick = () => setHora(new Date());
+    const inicio = setTimeout(tick, 0);
+    const t = setInterval(tick, 1000 * 15);
+    return () => {
+      clearTimeout(inicio);
+      clearInterval(t);
+    };
   }, []);
 
   const reiniciar = useCallback(async (cerrar = true) => {

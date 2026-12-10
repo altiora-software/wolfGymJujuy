@@ -50,7 +50,7 @@ export function mensajeErrorUnico(error: unknown) {
   return null;
 }
 
-const opcional = (s: z.ZodString) =>
+const opcional = <T extends z.ZodType>(s: T) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), s.optional());
 
 /** Alta/edición de clientes, entrenadores y administradores. */
@@ -58,10 +58,12 @@ export const esquemaPersona = z.object({
   name: z.string().trim().min(2, "Ingresá el nombre completo."),
   dni: esquemaDni,
   telefono: opcional(z.string().trim().max(30)),
-  email: opcional(z.string().trim().toLowerCase().email("Email inválido.")),
+  email: opcional(z.string().trim().toLowerCase().pipe(z.email("Email inválido."))),
   password: opcional(z.string().min(6, "La contraseña debe tener al menos 6 caracteres.")),
-  role: z.enum(["USER", "TRAINER", "ADMIN"]).default("USER"),
-  activo: z.boolean().default(true),
+  // Sin .default(): en Zod 4 los defaults se aplican aunque el campo sea opcional,
+  // y eso pisaría el rol y el estado en las ediciones parciales (PATCH).
+  role: z.enum(["USER", "TRAINER", "ADMIN"]).optional(),
+  activo: z.boolean().optional(),
   entrenadorId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable().optional()),
 });
 

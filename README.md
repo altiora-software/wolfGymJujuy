@@ -1,14 +1,14 @@
 # Wolf Gym Jujuy
 
 Web pública del gimnasio + plataforma interna (administración, entrenadores y clientes).
-Next.js 15 (App Router), Prisma + PostgreSQL y Tailwind. Se despliega en **Cloudflare Workers** con el adaptador [OpenNext](https://opennext.js.org/cloudflare).
+Next.js 16 (App Router), React 19, Prisma 7 + PostgreSQL, Zod 4 y Tailwind 3. Se despliega en **Vercel**. Requiere **Node 20.9 o más nuevo** (probado con Node 24).
 
 > Se trabaja siempre sobre la rama `develop`.
 
 ## Puesta en marcha
 
 ```bash
-npm install
+npm ci                      # instala exactamente lo del package-lock (y genera el cliente de Prisma)
 cp .env.example .env        # completar las variables
 npm run db:push             # crea/actualiza las tablas según src/prisma/schema.prisma
 npm run crear-admin -- "Nombre Apellido" admin@wolfgym.com unaClaveSegura
@@ -24,31 +24,11 @@ npm run dev
 | `RESEND_API_KEY` | Envío de emails (contacto y recuperar contraseña) |
 | `NEXT_PUBLIC_BASE_URL` | URL pública, se usa en el link de recuperar contraseña |
 
-## Despliegue en Cloudflare
+## Despliegue en Vercel
 
-La app corre en Cloudflare Workers (no en Pages: Cloudflare hoy despliega Next.js con OpenNext sobre Workers). La URL queda como `https://wolfgym.<tu-subdominio>.workers.dev`.
-
-### Primera vez (panel de Cloudflare)
-
-1. **Workers & Pages → Create → Import a repository** y elegí `altiora-software/wolfGymJujuy`.
-2. Configuración del build:
-   - Rama de producción: `develop`
-   - Build command: `npx opennextjs-cloudflare build`
-   - Deploy command: `npx opennextjs-cloudflare deploy`
-3. En **Settings → Variables and Secrets** del Worker cargá como *Secret*: `DATABASE_URL`, `JWT_SECRET`, `RESEND_API_KEY` y `NEXT_PUBLIC_BASE_URL`. Cargalas también en **Build → Variables and secrets** (el build las necesita).
-4. Deploy. Cada push a `develop` vuelve a desplegar solo.
-
-La base de datos tiene que aceptar conexiones desde internet (Neon, Supabase, Railway, etc.). Si la conexión es lenta se puede sumar Cloudflare Hyperdrive más adelante.
-
-### Desde tu compu
-
-```bash
-npx wrangler login
-npx wrangler secret put DATABASE_URL     # repetir con JWT_SECRET y RESEND_API_KEY
-npm run deploy
-```
-
-Para probar localmente con el runtime de Cloudflare: copiá `.dev.vars.example` a `.dev.vars` y corré `npm run preview`.
+1. En Vercel, importá `altiora-software/wolfGymJujuy`. Framework: Next.js (se detecta solo).
+2. En **Settings → Environment Variables** cargá `DATABASE_URL`, `JWT_SECRET`, `RESEND_API_KEY` y `NEXT_PUBLIC_BASE_URL`.
+3. El build corre `prisma generate && next build`. Los cambios del esquema se aplican aparte con `npm run db:push` apuntando a la base de producción.
 
 ## Roles y cómo entra cada uno
 
@@ -91,7 +71,7 @@ src/
       admin/       resumen, usuarios, pagos, asistencias (solo ADMIN)
       trainer/     clientes y rutinas (TRAINER y ADMIN)
       user/me      datos del panel del cliente
-    dashboard/     paneles por rol (protegidos en src/middleware.ts)
+    dashboard/     paneles por rol (protegidos en src/proxy.ts)
     ingreso/       pantalla de ingreso con DNI
     components/
       panel/       componentes de los paneles (PanelShell, ui, GestionPersonas...)
@@ -100,5 +80,16 @@ src/
     auth.ts        sesión JWT en cookie httpOnly y control de roles
     membresia.ts   estado de cuota, fechas y zona horaria
     datos.ts       validaciones y consultas compartidas
-  prisma/schema.prisma
+  prisma/schema.prisma   modelos (la conexión está en prisma.config.ts)
+  generated/prisma/      cliente de Prisma generado (no se sube a git)
 ```
+
+## Comandos útiles
+
+| Comando | Para qué |
+| --- | --- |
+| `npm run dev` | Desarrollo local |
+| `npm run build` | Build de producción (genera Prisma y compila) |
+| `npm run lint` | ESLint |
+| `npm run db:push` | Aplica el esquema a la base de `DATABASE_URL` |
+| `npm run crear-admin -- "Nombre" email clave` | Crea o actualiza un administrador |
