@@ -43,7 +43,7 @@ La app usa Supabase solo como base Postgres (no usa Supabase Auth ni su cliente 
 
 ## Roles y cómo entra cada uno
 
-`/ingreso` es el kiosco de la entrada: con el DNI marca la asistencia, avisa el vencimiento y muestra la rutina del día, pero **no abre ninguna sesión**. Para ver su panel, cada cliente o entrenador entra desde `/login` con su DNI en su propio celular.
+`/ingreso` es el kiosco de la entrada. Arranca en una portada con un botón que abre el teclado en un modal. Desde **Panel admin → Pantalla de ingreso** se elige si marca *solo entrada* o *entrada y salida* (el mismo DNI marca la salida la segunda vez), si muestra cuota y rutina, y los textos de la portada. El kiosco con el DNI marca la asistencia, avisa el vencimiento y muestra la rutina del día, pero **no abre ninguna sesión**. Para ver su panel, cada cliente o entrenador entra desde `/login` con su DNI en su propio celular.
 
 | Rol | Cómo ingresa | Qué ve |
 | --- | --- | --- |

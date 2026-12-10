@@ -1,13 +1,21 @@
-// Kiosco de la entrada del gimnasio (teclado numérico en /ingreso).
-// Valida que la persona esté habilitada, registra la asistencia y devuelve
-// el recordatorio de cuota y la rutina del día.
+// Kiosco de la entrada del gimnasio (/ingreso).
+// GET: lo que la pantalla necesita mostrar (modo, título y mensaje).
+// POST: con el DNI marca la entrada (o la salida, si el modo es "entrada y salida"
+// y la persona ya estaba adentro). Valida que esté habilitada y con la cuota al día,
+// y devuelve el recordatorio de cuota y la rutina del día según la configuración.
 // No abre sesión: la pantalla es compartida y nadie debe quedar logueado en ella.
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { esquemaDni, rutinaDelDia } from "@/lib/datos";
 import { estadoCuota, inicioDiaAR } from "@/lib/membresia";
+import { obtenerConfiguracion } from "@/lib/configuracion";
 
 export const runtime = "nodejs";
+
+export async function GET() {
+  const { modoIngreso, tituloKiosco, mensajeKiosco } = await obtenerConfiguracion();
+  return NextResponse.json({ modoIngreso, tituloKiosco, mensajeKiosco });
+}
 
 export async function POST(req: Request) {
   try {
@@ -16,18 +24,39 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, message: parsed.error.issues[0].message }, { status: 400 });
     }
-    const dni = parsed.data;
 
-    const user = await prisma.user.findUnique({
-      where: { dni },
-      include: { pagos: { select: { finMembresia: true } } },
-    });
+    const [user, config] = await Promise.all([
+      prisma.user.findUnique({ where: { dni: parsed.data }, include: { pagos: { select: { finMembresia: true } } } }),
+      obtenerConfiguracion(),
+    ]);
 
     if (!user || user.role === "ADMIN") {
       return NextResponse.json(
         { success: false, message: "No encontramos ese DNI. Revisalo o consultá en recepción." },
         { status: 404 }
       );
+    }
+
+    const hoy = inicioDiaAR();
+    const usuario = { id: user.id, name: user.name, role: user.role };
+
+    // Modo entrada y salida: si ya estaba adentro, esta marca es la salida (sin más validaciones)
+    if (config.modoIngreso === "ENTRADA_SALIDA") {
+      const abierta = await prisma.asistencia.findFirst({
+        where: { userId: user.id, fecha: { gte: hoy }, salida: null },
+        orderBy: { fecha: "desc" },
+      });
+      if (abierta) {
+        const salida = new Date();
+        await prisma.asistencia.update({ where: { id: abierta.id }, data: { salida } });
+        return NextResponse.json({
+          success: true,
+          tipo: "salida",
+          user: usuario,
+          entrada: abierta.fecha,
+          minutos: Math.max(1, Math.round((salida.getTime() - abierta.fecha.getTime()) / 60000)),
+        });
+      }
     }
 
     if (!user.activo) {
@@ -38,7 +67,6 @@ export async function POST(req: Request) {
     }
 
     const cuota = user.role === "USER" ? estadoCuota(user.pagos) : null;
-
     if (cuota && (cuota.estado === "vencida" || cuota.estado === "sin_pagos")) {
       return NextResponse.json(
         {
@@ -53,21 +81,23 @@ export async function POST(req: Request) {
       );
     }
 
-    // Registramos la asistencia (una sola vez por día)
-    const yaIngreso = await prisma.asistencia.findFirst({
-      where: { userId: user.id, fecha: { gte: inicioDiaAR() } },
-    });
-    if (!yaIngreso) {
-      await prisma.asistencia.create({ data: { userId: user.id } });
+    // Solo entrada: una marca por día. Entrada y salida: cada entrada es un registro nuevo.
+    let yaIngresoHoy = false;
+    if (config.modoIngreso === "ENTRADA") {
+      yaIngresoHoy = Boolean(await prisma.asistencia.findFirst({ where: { userId: user.id, fecha: { gte: hoy } } }));
     }
+    if (!yaIngresoHoy) await prisma.asistencia.create({ data: { userId: user.id } });
 
-    const rutina = user.role === "USER" ? await rutinaDelDia(user.id) : null;
+    const rutina = user.role === "USER" && config.mostrarRutina ? await rutinaDelDia(user.id) : null;
 
     return NextResponse.json({
       success: true,
-      user: { id: user.id, name: user.name, role: user.role },
-      yaIngresoHoy: Boolean(yaIngreso),
-      cuota: cuota && { estado: cuota.estado, vence: cuota.vence, diasRestantes: cuota.diasRestantes },
+      tipo: "entrada",
+      modoIngreso: config.modoIngreso,
+      user: usuario,
+      yaIngresoHoy,
+      mostrarRutina: user.role === "USER" && config.mostrarRutina,
+      cuota: cuota && config.mostrarCuota ? { estado: cuota.estado, vence: cuota.vence, diasRestantes: cuota.diasRestantes } : null,
       rutina,
     });
   } catch (error) {

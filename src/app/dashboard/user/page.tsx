@@ -36,7 +36,8 @@ export default function PanelCliente() {
   const dia = diaVisto ?? hoy;
   const delDia = rutina?.dias.find((d) => d.diaSemana === dia);
   const mesActual = fechaAInput(new Date()).slice(0, 7);
-  const ingresosMes = user.asistencias.filter((a) => fechaAInput(a.fecha).startsWith(mesActual)).length;
+  // Días distintos con ingreso este mes
+  const ingresosMes = new Set(user.asistencias.map((a) => fechaAInput(a.fecha)).filter((d) => d.startsWith(mesActual))).size;
 
   return (
     <>

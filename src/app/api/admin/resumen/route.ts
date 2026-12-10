@@ -19,7 +19,10 @@ export async function GET() {
       select: { id: true, name: true, dni: true, activo: true, pagos: { select: { finMembresia: true } } },
     }),
     prisma.user.count({ where: { role: "TRAINER", activo: true } }),
-    prisma.asistencia.count({ where: { fecha: { gte: hoy } } }),
+    // Personas distintas (en modo entrada y salida alguien puede entrar dos veces)
+    prisma.asistencia
+      .findMany({ where: { fecha: { gte: hoy } }, distinct: ["userId"], select: { userId: true } })
+      .then((l) => l.length),
     prisma.pago.aggregate({ where: { fechaPago: { gte: mes } }, _sum: { monto: true }, _count: true }),
     prisma.asistencia.findMany({
       where: { fecha: { gte: hoy } },

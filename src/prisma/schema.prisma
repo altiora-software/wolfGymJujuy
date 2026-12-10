@@ -48,8 +48,9 @@ model Pago {
 }
 
 model Asistencia {
-  id     String   @id @default(cuid())
-  fecha  DateTime @default(now())
+  id     String    @id @default(cuid())
+  fecha  DateTime  @default(now()) // hora de entrada
+  salida DateTime? // solo se usa en el modo "entrada y salida"
   userId String
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -109,4 +110,20 @@ enum Role {
   ADMIN
   TRAINER
   USER
+}
+
+// Ajustes de la pantalla de ingreso (kiosco). Hay una sola fila, con id = 1.
+enum ModoIngreso {
+  ENTRADA // solo se marca la entrada, una vez por día
+  ENTRADA_SALIDA // el mismo DNI marca la entrada y, la próxima vez, la salida
+}
+
+model Configuracion {
+  id            Int         @id @default(1)
+  modoIngreso   ModoIngreso @default(ENTRADA)
+  mostrarCuota  Boolean     @default(true)
+  mostrarRutina Boolean     @default(true)
+  tituloKiosco  String      @default("Bienvenido a Wolf Gym")
+  mensajeKiosco String      @default("Tocá el botón y marcá tu DNI para registrar tu ingreso.")
+  updatedAt     DateTime    @updatedAt
 }
