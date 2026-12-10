@@ -2,103 +2,105 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { jwtDecode } from "jwt-decode";
-
-type DecodedToken = {
-  id: string;
-  email: string;
-  role: "ADMIN" | "TRAINER" | "USER";
-  exp: number;
-};
+import { ArrowRight, Hash, Loader2, ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-
+    setCargando(true);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Error al iniciar sesión");
-      console.log('data',data);
-      console.log('data',data.user.role);
-      // Redirigir según el rol
-      switch (data.user.role) {
-        case "ADMIN":
-          router.push("/dashboard/admin");
-          break;
-        case "TRAINER":
-          router.push("/dashboard/trainer");
-          break;
-        case "USER":
-          router.push("/dashboard/user");
-          break;
-        default:
-          setError("Rol desconocido. Contactá al administrador.");
-          break;
-      }
-    } catch (err: any) {
-      setError(err.message);
+      window.location.href = data.redirect;
+    } catch (err) {
+      setError((err as Error).message);
+      setCargando(false);
     }
   };
 
   return (
-    <section className="min-h-screen bg-[#121212] text-white flex flex-col justify-center items-center px-4">
-      <form
-        onSubmit={handleLogin}
-        className="bg-[#1e1e1e] p-8 rounded-lg shadow-md w-full max-w-sm"
-      >
-        <h1 className="text-3xl font-bold text-red-600 mb-4 text-center">
-          Iniciar Sesión
-        </h1>
-        {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
+    <section className="relative flex min-h-screen items-center justify-center overflow-hidden bg-neutral-950 px-4 py-12 text-white">
+      <div className="pointer-events-none absolute inset-0">
+        <Image src="/maquina1.jpg" alt="" fill priority className="object-cover opacity-10" />
+        <div className="absolute -top-32 left-1/2 h-[420px] w-[420px] animate-brillo rounded-full bg-red-600/20 blur-3xl" />
+      </div>
 
-        <input
-          type="email"
-          placeholder="Correo electrónico"
-          className="w-full p-3 mb-4 bg-[#2a2a2a] rounded text-sm text-white"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          type="password"
-          placeholder="Contraseña"
-          className="w-full p-3 mb-4 bg-[#2a2a2a] rounded text-sm text-white"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+      <div className="relative w-full max-w-md animate-aparecer">
+        <Link href="/" className="mb-8 flex flex-col items-center gap-2">
+          <Image src="/logosinfondo.png" alt="Wolf Gym" width={72} height={72} className="h-16 w-16 object-contain" />
+          <span className="text-2xl font-black tracking-tight">WOLF GYM</span>
+        </Link>
 
-        <button
-          type="submit"
-          className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded font-semibold"
+        {/* Clientes y entrenadores */}
+        <Link
+          href="/ingreso"
+          className="group mb-4 flex items-center gap-4 rounded-2xl border border-red-500/30 bg-red-600/10 p-5 transition hover:border-red-500/60 hover:bg-red-600/15"
         >
-          Ingresar
-        </button>
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-600 text-white">
+            <Hash size={22} />
+          </span>
+          <span className="flex-1">
+            <span className="block font-semibold">Ingresar con DNI</span>
+            <span className="block text-sm text-neutral-400">Clientes y entrenadores</span>
+          </span>
+          <ArrowRight className="text-red-400 transition group-hover:translate-x-1" />
+        </Link>
 
-        <div className="mt-4 text-sm text-center space-y-1">
-          <Link href="/register" className="text-red-400 hover:underline">
-            ¿No tenés cuenta? Registrate
-          </Link>
-          <br />
-          <Link href="/forgot-password" className="text-gray-400 hover:underline">
-            ¿Olvidaste tu contraseña?
-          </Link>
-        </div>
-      </form>
+        {/* Administración */}
+        <form onSubmit={handleLogin} className="rounded-2xl border border-white/10 bg-neutral-900/80 p-6 backdrop-blur">
+          <div className="mb-5 flex items-center gap-2">
+            <ShieldCheck size={18} className="text-neutral-400" />
+            <h1 className="font-semibold">Acceso administración</h1>
+          </div>
+          {error && <p className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+
+          <input
+            type="email"
+            placeholder="Email"
+            autoComplete="email"
+            className="mb-3 w-full rounded-xl border border-white/10 bg-neutral-950/60 px-3.5 py-3 text-sm text-white placeholder:text-neutral-500 focus:border-red-500/60 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            type="password"
+            placeholder="Contraseña"
+            autoComplete="current-password"
+            className="mb-4 w-full rounded-xl border border-white/10 bg-neutral-950/60 px-3.5 py-3 text-sm text-white placeholder:text-neutral-500 focus:border-red-500/60 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+
+          <button
+            type="submit"
+            disabled={cargando}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 font-semibold text-neutral-900 transition hover:bg-neutral-200 disabled:opacity-60"
+          >
+            {cargando && <Loader2 size={16} className="animate-spin" />} Ingresar
+          </button>
+
+          <div className="mt-4 text-center text-sm">
+            <Link href="/forgot-password" className="text-neutral-400 hover:text-white hover:underline">
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </div>
+        </form>
+      </div>
     </section>
   );
 }
