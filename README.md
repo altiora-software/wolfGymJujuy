@@ -1,7 +1,9 @@
 # Wolf Gym Jujuy
 
 Web pública del gimnasio + plataforma interna (administración, entrenadores y clientes).
-Next.js 15 (App Router), Prisma + PostgreSQL y Tailwind.
+Next.js 15 (App Router), Prisma + PostgreSQL y Tailwind. Se despliega en **Cloudflare Workers** con el adaptador [OpenNext](https://opennext.js.org/cloudflare).
+
+> Se trabaja siempre sobre la rama `develop`.
 
 ## Puesta en marcha
 
@@ -21,6 +23,32 @@ npm run dev
 | `JWT_SECRET` | Firma de las sesiones. **Obligatoria en producción** (si falta se usa un valor por defecto inseguro) |
 | `RESEND_API_KEY` | Envío de emails (contacto y recuperar contraseña) |
 | `NEXT_PUBLIC_BASE_URL` | URL pública, se usa en el link de recuperar contraseña |
+
+## Despliegue en Cloudflare
+
+La app corre en Cloudflare Workers (no en Pages: Cloudflare hoy despliega Next.js con OpenNext sobre Workers). La URL queda como `https://wolfgym.<tu-subdominio>.workers.dev`.
+
+### Primera vez (panel de Cloudflare)
+
+1. **Workers & Pages → Create → Import a repository** y elegí `altiora-software/wolfGymJujuy`.
+2. Configuración del build:
+   - Rama de producción: `develop`
+   - Build command: `npx opennextjs-cloudflare build`
+   - Deploy command: `npx opennextjs-cloudflare deploy`
+3. En **Settings → Variables and Secrets** del Worker cargá como *Secret*: `DATABASE_URL`, `JWT_SECRET`, `RESEND_API_KEY` y `NEXT_PUBLIC_BASE_URL`. Cargalas también en **Build → Variables and secrets** (el build las necesita).
+4. Deploy. Cada push a `develop` vuelve a desplegar solo.
+
+La base de datos tiene que aceptar conexiones desde internet (Neon, Supabase, Railway, etc.). Si la conexión es lenta se puede sumar Cloudflare Hyperdrive más adelante.
+
+### Desde tu compu
+
+```bash
+npx wrangler login
+npx wrangler secret put DATABASE_URL     # repetir con JWT_SECRET y RESEND_API_KEY
+npm run deploy
+```
+
+Para probar localmente con el runtime de Cloudflare: copiá `.dev.vars.example` a `.dev.vars` y corré `npm run preview`.
 
 ## Roles y cómo entra cada uno
 

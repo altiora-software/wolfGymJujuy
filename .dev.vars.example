@@ -1,0 +1,6 @@
+# Variables para `npm run preview` (runtime de Cloudflare en local). Copialo a .dev.vars
+NEXTJS_ENV=development
+DATABASE_URL="postgresql://usuario:clave@host:5432/wolfgym?sslmode=require"
+JWT_SECRET="cambiame-por-un-texto-largo-y-aleatorio"
+RESEND_API_KEY=""
+NEXT_PUBLIC_BASE_URL="http://localhost:8787"

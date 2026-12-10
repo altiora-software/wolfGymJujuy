@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Nombre del Worker: la URL queda como https://wolfgym.<tu-subdominio>.workers.dev
+  "name": "wolfgym",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Permite que el Worker se llame a sí mismo (lo usa OpenNext para la caché)
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "wolfgym"
+    }
+  ],
+  "upload_source_maps": true,
+  "observability": { "enabled": true }
+  // Las variables secretas (DATABASE_URL, JWT_SECRET, RESEND_API_KEY) se cargan en el
+  // panel de Cloudflare o con "npx wrangler secret put NOMBRE". Nunca en este archivo.
+}
