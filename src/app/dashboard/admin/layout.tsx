@@ -1,18 +1,35 @@
-// src/app/dashboard/admin/layout.tsx
 "use client";
 
-import SidebarAdmin from "@/app/components/dashboard/SidebarAdmin";
+import { ClipboardList, CreditCard, DoorOpen, LayoutDashboard, ShieldCheck, UserCog, Users } from "lucide-react";
+import Link from "next/link";
+import PanelShell, { type ItemNav } from "@/app/components/panel/PanelShell";
+
+const items: ItemNav[] = [
+  { href: "/dashboard/admin", label: "Resumen", icono: LayoutDashboard, exacto: true },
+  { href: "/dashboard/admin/clientes", label: "Clientes", icono: Users },
+  { href: "/dashboard/admin/entrenadores", label: "Entrenadores", icono: UserCog },
+  { href: "/dashboard/admin/pagos", label: "Pagos y cuotas", icono: CreditCard },
+  { href: "/dashboard/admin/ingresos", label: "Ingresos", icono: DoorOpen },
+  { href: "/dashboard/trainer", label: "Rutinas", icono: ClipboardList },
+  { href: "/dashboard/admin/administradores", label: "Administradores", icono: ShieldCheck },
+];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-[#121212] text-white">
-      {/* Sidebar fijo */}
-      <SidebarAdmin />
-
-      {/* Contenido a la derecha del sidebar */}
-      <main className="flex-1 ml-64 p-6">
-        {children}
-      </main>
-    </div>
+    <PanelShell
+      seccion="Administración"
+      items={items}
+      extra={
+        <Link
+          href="/ingreso"
+          target="_blank"
+          className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+        >
+          <DoorOpen size={16} /> Abrir pantalla de ingreso
+        </Link>
+      }
+    >
+      {children}
+    </PanelShell>
   );
 }
