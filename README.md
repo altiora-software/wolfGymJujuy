@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wolf Gym Jujuy
 
-## Getting Started
+Web pública del gimnasio + plataforma interna (administración, entrenadores y clientes).
+Next.js 15 (App Router), Prisma + PostgreSQL y Tailwind.
 
-First, run the development server:
+## Puesta en marcha
 
 ```bash
+npm install
+cp .env.example .env        # completar las variables
+npm run db:push             # crea/actualiza las tablas según src/prisma/schema.prisma
+npm run crear-admin -- "Nombre Apellido" admin@wolfgym.com unaClaveSegura
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Variables de entorno
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Para qué |
+| --- | --- |
+| `DATABASE_URL` | Conexión a PostgreSQL |
+| `JWT_SECRET` | Firma de las sesiones. **Obligatoria en producción** (si falta se usa un valor por defecto inseguro) |
+| `RESEND_API_KEY` | Envío de emails (contacto y recuperar contraseña) |
+| `NEXT_PUBLIC_BASE_URL` | URL pública, se usa en el link de recuperar contraseña |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Roles y cómo entra cada uno
 
-## Learn More
+| Rol | Cómo ingresa | Qué ve |
+| --- | --- | --- |
+| **Administrador** | `/login` con email y contraseña | `/dashboard/admin`: resumen, clientes, entrenadores, pagos, ingresos, rutinas y administradores |
+| **Entrenador** | `/ingreso` con su DNI | `/dashboard/trainer`: alumnos, quién vino hoy y editor de rutinas |
+| **Cliente** | `/ingreso` con su DNI | `/dashboard/user`: su cuota, su rutina semanal y sus pagos |
 
-To learn more about Next.js, take a look at the following resources:
+### Pantalla de ingreso (`/ingreso`)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Pensada para una tablet o pantalla táctil en la entrada. Tiene teclado numérico (también funciona con teclado físico: números, Borrar, Enter, Esc).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Al marcar el DNI:
 
-## Deploy on Vercel
+1. Valida que la persona exista y esté **habilitada**.
+2. Para clientes, valida que la **cuota esté vigente**. Si está vencida o no tiene pagos, no lo deja pasar y le pide que vaya a recepción.
+3. Registra la **asistencia** (una por día).
+4. Muestra el **recordatorio de vencimiento** (en amarillo si vence en 7 días o menos).
+5. Muestra la **rutina del día** según el día de la semana, si tiene una armada.
+6. A los 25 segundos vuelve sola al teclado y cierra la sesión.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Las fechas y el "día de hoy" se calculan en hora de Jujuy (UTC-3), aunque el servidor corra en UTC.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Cuotas
+
+Desde **Clientes → Cobrar** se registra un pago. Si la cuota sigue vigente, el nuevo período arranca cuando termina el actual. Registrar un pago habilita al cliente.
+
+### Rutinas
+
+Los entrenadores (y el admin desde **Rutinas**) arman la rutina de cada cliente por día de la semana, con series, repeticiones, peso, descanso y notas. Se puede copiar un día a otro. Al guardar, la rutina anterior queda archivada. Si el cliente no tenía entrenador asignado, queda asignado a quien le armó la rutina.
+
+## Estructura
+
+```
+src/
+  app/
+    api/
+      auth/        login, dni, logout, sesion, registro y recuperar contraseña
+      admin/       resumen, usuarios, pagos, asistencias (solo ADMIN)
+      trainer/     clientes y rutinas (TRAINER y ADMIN)
+      user/me      datos del panel del cliente
+    dashboard/     paneles por rol (protegidos en src/middleware.ts)
+    ingreso/       pantalla de ingreso con DNI
+    components/
+      panel/       componentes de los paneles (PanelShell, ui, GestionPersonas...)
+      Reveal.tsx   animaciones al hacer scroll en la web pública
+  lib/
+    auth.ts        sesión JWT en cookie httpOnly y control de roles
+    membresia.ts   estado de cuota, fechas y zona horaria
+    datos.ts       validaciones y consultas compartidas
+  prisma/schema.prisma
+```
