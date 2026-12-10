@@ -106,3 +106,16 @@ src/
 | `npm run lint` | ESLint |
 | `npm run db:push` | Aplica el esquema a la base de `DATABASE_URL` |
 | `npm run crear-admin -- "Nombre" email clave` | Crea o actualiza un administrador |
+| `npm run prueba -- 30111222` | Prueba de punta a punta con ese DNI (ver abajo) |
+
+## Prueba de punta a punta
+
+Con la app levantada (`npm run dev`) y en otra terminal:
+
+```bash
+npm run prueba -- 30111222            # DNI del cliente de prueba (el que quieras)
+npm run prueba -- 30111222 --dejar    # deja los datos para seguir probando a mano
+npm run prueba -- 30111222 --entrenador 30999888 --url https://tu-app.vercel.app
+```
+
+Recorre todo: alta de entrenador y cliente, cuota, rutina, kiosco en los dos modos, login con DNI, paneles y cuenta deshabilitada. Usa un admin temporal y nombra todo como `[PRUEBA] ...`. Al final borra lo que creó y deja la configuración como estaba. Si el DNI ya es de una persona real, no hace nada. Ojo: escribe en la base de `DATABASE_URL`.
