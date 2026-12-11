@@ -13,7 +13,7 @@ export async function GET() {
   const hoy = inicioDiaAR();
   const mes = inicioMesAR();
 
-  const [clientes, entrenadores, ingresosHoy, pagosMes, ultimosIngresos] = await Promise.all([
+  const [clientes, entrenadores, ingresosHoy, pagosMes, ultimosIngresos, comprobantesPendientes] = await Promise.all([
     prisma.user.findMany({
       where: { role: "USER" },
       select: { id: true, name: true, dni: true, activo: true, pagos: { select: { finMembresia: true } } },
@@ -30,6 +30,7 @@ export async function GET() {
       orderBy: { fecha: "desc" },
       take: 8,
     }),
+    prisma.comprobante.count({ where: { estado: "PENDIENTE" } }),
   ]);
 
   const conEstado = clientes.map((c) => {
@@ -49,6 +50,7 @@ export async function GET() {
       ingresosHoy,
       recaudacionMes: pagosMes._sum.monto ?? 0,
       pagosMes: pagosMes._count,
+      comprobantesPendientes,
     },
     porVencer: activos
       .filter((c) => c.estado === "por_vencer")

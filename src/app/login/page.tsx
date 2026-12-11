@@ -30,7 +30,9 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "No pudimos validar tu DNI");
-      window.location.href = data.redirect;
+      // Desde la web se puede pedir ir directo a una sección del panel (ej: ?ir=/dashboard/user/pagar)
+      const ir = new URLSearchParams(window.location.search).get("ir");
+      window.location.href = ir && data.redirect === "/dashboard/user" && ir.startsWith("/dashboard/user") ? ir : data.redirect;
     } catch (err) {
       setErrorDni((err as Error).message);
       setCargandoDni(false);
