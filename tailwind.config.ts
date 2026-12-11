@@ -58,6 +58,11 @@ export default {
           from: { transform: "translateX(-120%) skewX(-20deg)" },
           to: { transform: "translateX(220%) skewX(-20deg)" },
         },
+        // Papelitos del festejo de logros (giro y deriva por pieza con variables CSS)
+        confeti: {
+          "0%": { transform: "translate3d(0, -10vh, 0) rotate(var(--giro, 0deg))", opacity: "1" },
+          "100%": { transform: "translate3d(var(--deriva, 0px), 105vh, 0) rotate(calc(var(--giro, 0deg) + 720deg))", opacity: "0.9" },
+        },
         latido: {
           "0%, 100%": { boxShadow: "0 0 0 0 rgba(220, 38, 38, 0.55)" },
           "50%": { boxShadow: "0 0 0 14px rgba(220, 38, 38, 0)" },
@@ -76,6 +81,7 @@ export default {
         flotar: "flotar 2s ease-in-out infinite",
         destello: "destello 2.8s ease-in-out infinite",
         latido: "latido 2.2s ease-out infinite",
+        confeti: "confeti 3s cubic-bezier(0.25, 0.6, 0.5, 1) both",
       },
     },
   },

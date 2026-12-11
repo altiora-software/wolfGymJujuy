@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, CalendarClock, Flame, LayoutTemplate, Moon, PartyPopper, PencilLine, Plus, TrendingUp } from "lucide-react";
 import { BadgeCuota, Card, Cargando, MensajeError, PageHeader, StatCard, cx } from "@/app/components/panel/ui";
 import { enviar, useApi } from "@/app/components/panel/useApi";
 import VistaRutinaDia, { type EjercicioVista, type RegistroHoy } from "@/app/components/panel/VistaRutinaDia";
 import type { DatosProgreso } from "@/app/components/panel/ProgresoVista";
+import { Confeti, FestejoLogros, TarjetaRacha, useLogrosNuevos } from "@/app/components/panel/Motivacion";
+import type { Motivacion } from "@/lib/logros";
 import { claveEjercicio } from "@/lib/ejercicios";
 import { DIAS_SEMANA, ORDEN_SEMANA, fechaAInput, formatoFecha, formatoPesos, textoVencimiento, type EstadoCuota } from "@/lib/membresia";
 
@@ -34,6 +36,8 @@ export default function PanelCliente() {
   const [diaVisto, setDiaVisto] = useState<number | null>(null);
   const progreso = useApi<DatosProgreso>("/api/user/progreso");
   const [errorProgreso, setErrorProgreso] = useState<string | null>(null);
+  const motivacion = useApi<Motivacion>("/api/user/logros");
+  const { nuevos, cerrar } = useLogrosNuevos(motivacion.data);
 
   // Lo marcado hoy, por nombre normalizado del ejercicio
   const registros = useMemo(
@@ -56,6 +60,7 @@ export default function PanelCliente() {
       setErrorProgreso((e as Error).message);
     }
     progreso.recargar();
+    motivacion.recargar();
   };
 
   if (cargando && !data) return <Cargando />;
@@ -70,7 +75,10 @@ export default function PanelCliente() {
 
   return (
     <>
-      <PageHeader titulo={`¡Hola, ${user.name.split(" ")[0]}!`} descripcion="Tu rutina, tu cuota y tus ingresos en un solo lugar." />
+      <PageHeader titulo={`¡Hola, ${user.name.split(" ")[0]}!`} descripcion="Tu racha, tu rutina y tu cuota en un solo lugar." />
+
+      {motivacion.data && <TarjetaRacha m={motivacion.data} nombre={user.name.split(" ")[0]} />}
+      <FestejoLogros nuevos={nuevos} onCerrar={cerrar} />
 
       {cuota.estado !== "al_dia" && (
         <div
@@ -97,9 +105,9 @@ export default function PanelCliente() {
         />
         <Link href="/dashboard/user/progreso" className="block transition hover:-translate-y-0.5">
           <StatCard
-            etiqueta="Esta semana"
-            valor={progreso.data ? `${progreso.data.estaSemana} / ${progreso.data.diasPlanificados || 3} días` : "—"}
-            detalle={`${ingresosMes} ingresos este mes${progreso.data?.racha ? ` · racha de ${progreso.data.racha} ${progreso.data.racha === 1 ? "semana" : "semanas"}` : ""}`}
+            etiqueta="Este mes"
+            valor={`${motivacion.data?.diasEsteMes ?? ingresosMes} ${(motivacion.data?.diasEsteMes ?? ingresosMes) === 1 ? "día" : "días"}`}
+            detalle={motivacion.data ? `${motivacion.data.ejerciciosTerminados} ejercicios terminados en total · ver progreso` : "Ver mi progreso"}
             icono={Flame}
             tono="rojo"
           />
@@ -237,7 +245,21 @@ export default function PanelCliente() {
 function ProgresoHoy({ hechos, aMedias, total }: { hechos: number; aMedias: number; total: number }) {
   const completo = total > 0 && hechos === total;
   const pendientes = total - hechos - aMedias;
+  // Papelitos cuando termina el último ejercicio (no al abrir la página con todo ya hecho)
+  const antes = useRef(completo);
+  const [festejo, setFestejo] = useState(false);
+  useEffect(() => {
+    const recien = completo && !antes.current;
+    antes.current = completo;
+    if (recien) {
+      setFestejo(true);
+      const t = setTimeout(() => setFestejo(false), 4500);
+      return () => clearTimeout(t);
+    }
+  }, [completo]);
   return (
+    <>
+    {festejo && <Confeti />}
     <div className={cx("mb-4 rounded-xl border p-3", completo ? "border-emerald-500/30 bg-emerald-500/10" : "border-white/5 bg-white/[0.03]")}>
       <div className="mb-2 flex items-center justify-between gap-2 text-sm">
         <span className={cx("flex items-center gap-2 font-semibold", completo ? "text-emerald-300" : "text-white")}>
@@ -261,6 +283,8 @@ function ProgresoHoy({ hechos, aMedias, total }: { hechos: number; aMedias: numb
           {[aMedias && `${aMedias} a medias`, pendientes && `${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"}`].filter(Boolean).join(" · ")}
         </p>
       )}
+      {completo && <p className="mt-2 text-xs text-emerald-200/80">¡Un día más para tu racha! Sumaste {total * 10 + 100} puntos hoy.</p>}
     </div>
+    </>
   );
 }
