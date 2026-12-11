@@ -3,6 +3,7 @@
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { diaSemanaAR } from "@/lib/membresia";
+import { CATALOGO_INICIAL, claveEjercicio, fotosIniciales } from "@/lib/ejercicios";
 
 export function normalizarDni(valor: unknown) {
   return String(valor ?? "").replace(/\D/g, "");
@@ -13,20 +14,179 @@ export const esquemaDni = z
   .transform(normalizarDni)
   .refine((v) => v.length >= 7 && v.length <= 9, "El DNI debe tener entre 7 y 9 números.");
 
-/** Incluye todo lo necesario para mostrar una rutina completa. */
+/** Incluye todo lo necesario para mostrar una rutina completa (con la multimedia de cada ejercicio). */
 export const includeRutina = {
   dias: {
     orderBy: { diaSemana: "asc" as const },
-    include: { ejercicios: { orderBy: { orden: "asc" as const } } },
+    include: {
+      ejercicios: {
+        orderBy: { orden: "asc" as const },
+        include: { base: { select: { id: true, grupo: true, imagen: true, imagenFin: true, videoUrl: true, descripcion: true, updatedAt: true } } },
+      },
+    },
   },
   entrenador: { select: { id: true, name: true } },
 };
 
-export async function rutinaActiva(clienteId: string) {
+type BaseConImagen = { id: string; imagen: string | null; imagenFin?: string | null; updatedAt: Date };
+
+/** Las fotos subidas se guardan como data URL: al navegador le mandamos un link corto para no inflar las respuestas. */
+export function urlImagen(base: BaseConImagen, campo: "imagen" | "imagenFin" = "imagen") {
+  const valor = base[campo];
+  if (!valor) return null;
+  if (valor.startsWith("data:")) return `/api/ejercicios/${base.id}/imagen?${campo === "imagenFin" ? "f=1&" : ""}v=${base.updatedAt.getTime()}`;
+  return valor;
+}
+
+type RutinaCruda = NonNullable<Awaited<ReturnType<typeof buscarRutinaActiva>>>;
+
+function buscarRutinaActiva(clienteId: string) {
   return prisma.rutina.findFirst({
     where: { clienteId, activa: true },
     orderBy: { updatedAt: "desc" },
     include: includeRutina,
+  });
+}
+
+/** Reemplaza el enlace al catálogo por la multimedia lista para mostrar. */
+export function presentarRutina(rutina: RutinaCruda) {
+  return {
+    ...rutina,
+    dias: rutina.dias.map((d) => ({
+      ...d,
+      ejercicios: d.ejercicios.map(({ base, ...e }) => ({
+        ...e,
+        media: base
+          ? { grupo: base.grupo, imagen: urlImagen(base), imagenFin: urlImagen(base, "imagenFin"), videoUrl: base.videoUrl, descripcion: base.descripcion }
+          : null,
+      })),
+    })),
+  };
+}
+
+export async function rutinaActiva(clienteId: string) {
+  const rutina = await buscarRutinaActiva(clienteId);
+  return rutina ? presentarRutina(rutina) : null;
+}
+
+let catalogoRevisado = false;
+
+/**
+ * Si el catálogo está vacío, lo carga con los ejercicios más comunes (con fotos reales).
+ * Además, una vez por arranque del servidor, completa las fotos y la técnica de esos ejercicios
+ * si todavía no tienen y nadie los editó (por ejemplo, en bases creadas antes de que existieran las fotos).
+ */
+export async function asegurarCatalogo() {
+  if ((await prisma.ejercicioBase.count()) === 0) {
+    await prisma.ejercicioBase.createMany({
+      data: CATALOGO_INICIAL.map((e) => ({
+        nombre: e.nombre,
+        clave: claveEjercicio(e.nombre),
+        grupo: e.grupo,
+        descripcion: e.descripcion,
+        ...fotosIniciales(e.foto),
+      })),
+      skipDuplicates: true,
+    });
+    catalogoRevisado = true;
+    return;
+  }
+  if (catalogoRevisado) return;
+  catalogoRevisado = true;
+  const sinFoto = await prisma.ejercicioBase.findMany({
+    where: { clave: { in: CATALOGO_INICIAL.map((e) => claveEjercicio(e.nombre)) }, OR: [{ imagen: null }, { descripcion: null }] },
+    select: { id: true, clave: true, imagen: true, descripcion: true, createdAt: true, updatedAt: true },
+  });
+  // Solo los que nadie editó todavía (si alguien les sacó la foto a propósito, se respeta)
+  for (const b of sinFoto.filter((x) => x.updatedAt.getTime() - x.createdAt.getTime() < 1000)) {
+    const inicial = CATALOGO_INICIAL.find((e) => claveEjercicio(e.nombre) === b.clave);
+    if (!inicial) continue;
+    await prisma.ejercicioBase.update({
+      where: { id: b.id },
+      data: {
+        ...(b.imagen ? {} : fotosIniciales(inicial.foto)),
+        ...(b.descripcion ? {} : { descripcion: inicial.descripcion }),
+      },
+    });
+  }
+}
+
+const textoRutina = (max: number) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(max).nullable().optional());
+
+/** Rutina semanal tal como la manda el editor (entrenador o el propio cliente). */
+export const esquemaRutina = z.object({
+  nombre: z.string().trim().min(2, "Poné un nombre a la rutina."),
+  objetivo: textoRutina(200),
+  dias: z
+    .array(
+      z.object({
+        diaSemana: z.number().int().min(0).max(6),
+        titulo: textoRutina(80),
+        ejercicios: z
+          .array(
+            z.object({
+              nombre: z.string().trim().min(1, "Cada ejercicio necesita un nombre.").max(80),
+              series: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(100).nullable()),
+              repeticiones: textoRutina(30),
+              peso: textoRutina(30),
+              descanso: textoRutina(30),
+              notas: textoRutina(200),
+            })
+          )
+          .min(1, "Cada día cargado necesita al menos un ejercicio."),
+      })
+    )
+    .min(1, "Cargá al menos un día de entrenamiento.")
+    .refine((dias) => new Set(dias.map((d) => d.diaSemana)).size === dias.length, "Hay días repetidos en la rutina."),
+});
+
+export type RutinaEntrada = z.infer<typeof esquemaRutina>;
+
+/**
+ * Guarda una rutina nueva y archiva la anterior (queda como historial).
+ * Cada ejercicio se enlaza con el catálogo por nombre, para mostrar su imagen y video.
+ */
+export async function guardarRutina(
+  clienteId: string,
+  { nombre, objetivo, dias }: RutinaEntrada,
+  autor: { entrenadorId: string | null; propia: boolean }
+) {
+  const claves = [...new Set(dias.flatMap((d) => d.ejercicios.map((e) => claveEjercicio(e.nombre))))];
+  const catalogo = await prisma.ejercicioBase.findMany({ where: { clave: { in: claves } }, select: { id: true, clave: true } });
+  const idPorClave = new Map(catalogo.map((c) => [c.clave, c.id]));
+
+  return prisma.$transaction(async (tx) => {
+    await tx.rutina.updateMany({ where: { clienteId, activa: true }, data: { activa: false } });
+    const nueva = await tx.rutina.create({
+      data: {
+        nombre,
+        objetivo: objetivo ?? null,
+        clienteId,
+        entrenadorId: autor.entrenadorId,
+        propia: autor.propia,
+        dias: {
+          create: dias.map((d) => ({
+            diaSemana: d.diaSemana,
+            titulo: d.titulo ?? null,
+            ejercicios: {
+              create: d.ejercicios.map((e, i) => ({
+                nombre: e.nombre,
+                series: e.series,
+                repeticiones: e.repeticiones ?? null,
+                peso: e.peso ?? null,
+                descanso: e.descanso ?? null,
+                notas: e.notas ?? null,
+                orden: i,
+                baseId: idPorClave.get(claveEjercicio(e.nombre)) ?? null,
+              })),
+            },
+          })),
+        },
+      },
+      include: includeRutina,
+    });
+    return presentarRutina(nueva);
   });
 }
 

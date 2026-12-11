@@ -392,7 +392,7 @@ function Bienvenida({ datos, restante, onListo }: { datos: Entrada; restante: nu
           {!datos.rutina ? (
             <div className="mt-6 flex items-center gap-4 text-neutral-300">
               <Dumbbell size={32} className="text-neutral-500" />
-              <p className="text-lg">Todavía no tenés una rutina armada. Pedile a un entrenador que te arme una.</p>
+              <p className="text-lg">Todavía no tenés una rutina armada. Armala vos desde tu panel o pedísela a un entrenador.</p>
             </div>
           ) : !datos.rutina.delDia ? (
             <div className="mt-6 flex items-center gap-4 text-neutral-300">
@@ -409,7 +409,7 @@ function Bienvenida({ datos, restante, onListo }: { datos: Entrada; restante: nu
               </h2>
               <p className="mb-5 text-neutral-400">{datos.rutina.rutina.nombre}</p>
               <div className="max-h-[50vh] overflow-y-auto pr-1">
-                <VistaRutinaDia ejercicios={datos.rutina.delDia.ejercicios} grande />
+                <VistaRutinaDia ejercicios={datos.rutina.delDia.ejercicios} grande interactivo={false} />
               </div>
             </>
           )}

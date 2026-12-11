@@ -67,6 +67,8 @@ model Rutina {
   cliente      User        @relation("RutinaCliente", fields: [clienteId], references: [id], onDelete: Cascade)
   entrenadorId String?
   entrenador   User?       @relation("RutinaEntrenador", fields: [entrenadorId], references: [id], onDelete: SetNull)
+  // true = la armó el propio cliente desde su panel (rutina libre, sin entrenador)
+  propia       Boolean     @default(false)
   dias         RutinaDia[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -95,6 +97,29 @@ model Ejercicio {
   orden        Int       @default(0)
   diaId        String
   dia          RutinaDia @relation(fields: [diaId], references: [id], onDelete: Cascade)
+  // Ejercicio del catálogo (de ahí salen la imagen, el video y el ícono)
+  baseId       String?
+  base         EjercicioBase? @relation(fields: [baseId], references: [id], onDelete: SetNull)
+}
+
+// Catálogo de ejercicios con su imagen, video e ícono (grupo muscular).
+// Lo administran entrenadores y administradores; las rutinas lo enlazan por nombre.
+model EjercicioBase {
+  id          String      @id @default(cuid())
+  nombre      String
+  // Nombre normalizado (minúsculas, sin tildes) para encontrarlo al guardar una rutina
+  clave       String      @unique
+  grupo       String      @default("general")
+  descripcion String?
+  // URL de una imagen o GIF, o una foto subida (se guarda como data URL ya achicada)
+  imagen      String?
+  // Segunda imagen (final del movimiento): si está, se alterna con la primera como un GIF
+  imagenFin   String?
+  // Link de YouTube o de un archivo de video (.mp4)
+  videoUrl    String?
+  ejercicios  Ejercicio[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 }
 
 model PasswordResetToken {
