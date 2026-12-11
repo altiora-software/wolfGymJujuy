@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Users } from "lucide-react";
+import { ArrowLeft, LibraryBig, Users } from "lucide-react";
 import PanelShell, { type ItemNav } from "@/app/components/panel/PanelShell";
 import { useApi } from "@/app/components/panel/useApi";
 
@@ -9,7 +9,8 @@ export default function TrainerLayout({ children }: { children: React.ReactNode 
   const esAdmin = data?.sesion.role === "ADMIN";
 
   const items: ItemNav[] = [
-    { href: "/dashboard/trainer", label: "Alumnos y rutinas", icono: Users },
+    { href: "/dashboard/trainer", label: "Alumnos y rutinas", icono: Users, exacto: true },
+    { href: "/dashboard/trainer/ejercicios", label: "Ejercicios", icono: LibraryBig },
     ...(esAdmin ? [{ href: "/dashboard/admin", label: "Volver a administración", icono: ArrowLeft, exacto: true }] : []),
   ];
 

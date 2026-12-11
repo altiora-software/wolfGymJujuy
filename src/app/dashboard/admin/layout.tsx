@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, CreditCard, DoorOpen, LayoutDashboard, Settings, ShieldCheck, UserCog, Users } from "lucide-react";
+import { ClipboardList, CreditCard, DoorOpen, LayoutDashboard, LibraryBig, Settings, ShieldCheck, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import PanelShell, { type ItemNav } from "@/app/components/panel/PanelShell";
 
@@ -10,7 +10,8 @@ const items: ItemNav[] = [
   { href: "/dashboard/admin/entrenadores", label: "Entrenadores", icono: UserCog },
   { href: "/dashboard/admin/pagos", label: "Pagos y cuotas", icono: CreditCard },
   { href: "/dashboard/admin/ingresos", label: "Ingresos", icono: DoorOpen },
-  { href: "/dashboard/trainer", label: "Rutinas", icono: ClipboardList },
+  { href: "/dashboard/trainer", label: "Rutinas", icono: ClipboardList, exacto: true },
+  { href: "/dashboard/trainer/ejercicios", label: "Ejercicios", icono: LibraryBig },
   { href: "/dashboard/admin/administradores", label: "Administradores", icono: ShieldCheck },
   { href: "/dashboard/admin/configuracion", label: "Pantalla de ingreso", icono: Settings },
 ];

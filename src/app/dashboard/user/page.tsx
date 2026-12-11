@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarCheck, CalendarClock, Flame, Moon } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, CalendarClock, Flame, Moon, PencilLine, Plus } from "lucide-react";
 import { BadgeCuota, Card, Cargando, MensajeError, PageHeader, StatCard, cx } from "@/app/components/panel/ui";
 import { useApi } from "@/app/components/panel/useApi";
 import VistaRutinaDia, { type EjercicioVista } from "@/app/components/panel/VistaRutinaDia";
@@ -19,6 +20,7 @@ type Datos = {
   rutina: {
     nombre: string;
     objetivo: string | null;
+    propia: boolean;
     entrenador: { name: string } | null;
     dias: { diaSemana: number; titulo: string | null; ejercicios: EjercicioVista[] }[];
   } | null;
@@ -74,9 +76,33 @@ export default function PanelCliente() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2" titulo={rutina ? rutina.nombre : "Mi rutina"}>
+        <Card
+          className="lg:col-span-2"
+          titulo={rutina ? rutina.nombre : "Mi rutina"}
+          accion={
+            rutina && (
+              <Link
+                href="/dashboard/user/rutina"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/5 px-3 py-1.5 text-xs font-semibold text-neutral-200 ring-1 ring-white/10 transition hover:bg-white/10"
+              >
+                <PencilLine size={14} /> Editar
+              </Link>
+            )
+          }
+        >
           {!rutina ? (
-            <p className="text-sm text-neutral-400">Todavía no tenés una rutina armada. Pedísela a tu entrenador.</p>
+            <div className="rounded-xl border border-dashed border-white/10 p-6 text-center">
+              <p className="text-sm text-neutral-300">Todavía no tenés una rutina armada.</p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-neutral-500">
+                Armala vos con los ejercicios del catálogo (cada uno trae imagen y video) o pedísela a un entrenador.
+              </p>
+              <Link
+                href="/dashboard/user/rutina"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+              >
+                <Plus size={16} /> Armar mi rutina
+              </Link>
+            </div>
           ) : (
             <>
               <div className="mb-5 grid grid-cols-7 gap-1.5">
@@ -108,7 +134,15 @@ export default function PanelCliente() {
                   <Moon size={18} /> Día de descanso. ¡Recuperar también es entrenar!
                 </div>
               )}
-              {rutina.objetivo && <p className="mt-4 text-xs text-neutral-500">Objetivo: {rutina.objetivo}</p>}
+              <p className="mt-4 text-xs text-neutral-500">
+                {[
+                  rutina.objetivo && `Objetivo: ${rutina.objetivo}`,
+                  rutina.propia ? "Rutina armada por vos" : rutina.entrenador && `Armada por ${rutina.entrenador.name}`,
+                  "Tocá un ejercicio para ver la técnica",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             </>
           )}
         </Card>
