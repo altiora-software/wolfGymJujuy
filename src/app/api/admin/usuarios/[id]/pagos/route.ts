@@ -17,6 +17,7 @@ const esquemaPago = z.object({
   inicioMembresia: fecha,
   finMembresia: fecha.optional(),
   activar: z.boolean().default(true),
+  planId: z.string().optional(),
 });
 
 export async function POST(req: Request, { params }: Ctx) {
@@ -29,6 +30,7 @@ export async function POST(req: Request, { params }: Ctx) {
     return NextResponse.json({ message: parsed.error.issues[0].message }, { status: 400 });
   }
   const { monto, metodo, activar } = parsed.data;
+  const planId = parsed.data.planId ? (await prisma.plan.findUnique({ where: { id: parsed.data.planId }, select: { id: true } }))?.id : undefined;
   const inicio = fechaDesdeInput(parsed.data.inicioMembresia);
   const fin = parsed.data.finMembresia ? fechaDesdeInput(parsed.data.finMembresia) : sumarMeses(inicio, 1);
   if (fin <= inicio) {
@@ -36,7 +38,7 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 
   const pago = await prisma.pago.create({
-    data: { userId: id, monto, metodo: metodo || null, fechaPago: new Date(), inicioMembresia: inicio, finMembresia: fin },
+    data: { userId: id, planId, monto, metodo: metodo || null, fechaPago: new Date(), inicioMembresia: inicio, finMembresia: fin },
   });
   if (activar) await prisma.user.update({ where: { id }, data: { activo: true } });
 

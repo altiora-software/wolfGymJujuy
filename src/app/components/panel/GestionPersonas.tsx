@@ -25,8 +25,10 @@ import {
   fechaAInput,
   fechaDesdeInput,
   formatoFecha,
+  finSegunPlan,
   formatoPesos,
-  sumarMeses,
+  inicioSugerido as calcularInicio,
+  textoDuracion,
   type EstadoCuota,
 } from "@/lib/membresia";
 
@@ -400,20 +402,31 @@ function FormPersona({
 
 const METODOS = ["Efectivo", "Transferencia", "Mercado Pago", "Débito", "Crédito"];
 
+type PlanCobro = { id: string; nombre: string; precio: number; duracion: number; unidad: string };
+
 function FormPago({ persona, onCerrar, onGuardado }: { persona: Persona; onCerrar: () => void; onGuardado: () => void }) {
   // Si la cuota sigue vigente, el nuevo período arranca cuando termina el actual
-  const cuota = estadoCuota(persona.pagos);
-  const inicioSugerido = cuota.vence && cuota.diasRestantes != null && cuota.diasRestantes >= 0 ? new Date(cuota.vence) : new Date();
+  const inicioSugerido = calcularInicio(persona.pagos);
+  const { data: planes } = useApi<{ planes: PlanCobro[] }>("/api/planes");
+  const [planId, setPlanId] = useState("");
   const [inicio, setInicio] = useState(fechaAInput(inicioSugerido));
-  const [fin, setFin] = useState(fechaAInput(sumarMeses(inicioSugerido)));
+  const [fin, setFin] = useState(fechaAInput(finSegunPlan(inicioSugerido, null)));
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState(METODOS[0]);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const plan = planes?.planes.find((p) => p.id === planId) ?? null;
 
   const cambiarInicio = (v: string) => {
     setInicio(v);
-    if (v) setFin(fechaAInput(sumarMeses(fechaDesdeInput(v))));
+    if (v) setFin(fechaAInput(finSegunPlan(fechaDesdeInput(v), plan)));
+  };
+
+  const elegirPlan = (id: string) => {
+    setPlanId(id);
+    const p = planes?.planes.find((x) => x.id === id) ?? null;
+    if (p) setMonto(String(p.precio));
+    if (inicio) setFin(fechaAInput(finSegunPlan(fechaDesdeInput(inicio), p)));
   };
 
   const guardar = async (e: React.FormEvent) => {
@@ -426,6 +439,7 @@ function FormPago({ persona, onCerrar, onGuardado }: { persona: Persona; onCerra
         finMembresia: fin,
         monto: monto === "" ? undefined : Number(monto),
         metodo,
+        planId: planId || undefined,
       });
       onGuardado();
     } catch (err) {
@@ -438,11 +452,21 @@ function FormPago({ persona, onCerrar, onGuardado }: { persona: Persona; onCerra
   return (
     <Modal abierto onCerrar={onCerrar} titulo={`Cobrar cuota a ${persona.name}`} descripcion="Al registrar el pago el cliente queda habilitado para ingresar.">
       <form onSubmit={guardar} className="space-y-4">
+        <Campo etiqueta="Plan" ayuda={plan ? `${formatoPesos(plan.precio)} por ${textoDuracion(plan)}. Podés ajustar el monto y las fechas.` : "Elegí un plan para completar el monto y las fechas solos."}>
+          <select value={planId} onChange={(e) => elegirPlan(e.target.value)} className={claseInput}>
+            <option value="">Sin plan (monto libre, un mes)</option>
+            {planes?.planes.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre} · {formatoPesos(p.precio)}
+              </option>
+            ))}
+          </select>
+        </Campo>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo etiqueta="Desde">
             <input type="date" required value={inicio} onChange={(e) => cambiarInicio(e.target.value)} className={claseInput} />
           </Campo>
-          <Campo etiqueta="Hasta" ayuda="Por defecto, un mes.">
+          <Campo etiqueta="Hasta" ayuda={plan ? `Según el plan: ${textoDuracion(plan)}.` : "Por defecto, un mes."}>
             <input type="date" required value={fin} onChange={(e) => setFin(e.target.value)} className={claseInput} />
           </Campo>
         </div>

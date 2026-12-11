@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 
   const pagos = await prisma.pago.findMany({
     where: { fechaPago: { gte: desde, lt: hasta } },
-    include: { user: { select: { id: true, name: true, dni: true } } },
+    include: { user: { select: { id: true, name: true, dni: true } }, plan: { select: { nombre: true } } },
     orderBy: { fechaPago: "desc" },
   });
   const total = pagos.reduce((acc, p) => acc + (p.monto ?? 0), 0);

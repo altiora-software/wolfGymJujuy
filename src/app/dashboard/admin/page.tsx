@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, DollarSign, DoorOpen, UserCheck, UserCog } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileCheck2, DollarSign, DoorOpen, UserCheck, UserCog } from "lucide-react";
 import { BadgeCuota, Card, Cargando, MensajeError, PageHeader, StatCard, Vacio } from "@/app/components/panel/ui";
 import { useApi } from "@/app/components/panel/useApi";
 import { formatoFecha, formatoHora, formatoPesos, type EstadoCuota } from "@/lib/membresia";
@@ -19,6 +19,7 @@ type Resumen = {
     ingresosHoy: number;
     recaudacionMes: number;
     pagosMes: number;
+    comprobantesPendientes: number;
   };
   porVencer: ClienteCuota[];
   vencidas: ClienteCuota[];
@@ -37,6 +38,18 @@ export default function ResumenAdmin() {
         <Cargando />
       ) : data ? (
         <div className="space-y-6">
+          {data.totales.comprobantesPendientes > 0 && (
+            <Link
+              href="/dashboard/admin/pagos"
+              className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200 transition hover:bg-amber-500/15"
+            >
+              <FileCheck2 size={20} className="shrink-0" />
+              <span className="flex-1">
+                Hay <b>{data.totales.comprobantesPendientes}</b> {data.totales.comprobantesPendientes === 1 ? "comprobante" : "comprobantes"} de transferencia esperando revisión.
+              </span>
+              <span className="font-semibold">Revisar →</span>
+            </Link>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard etiqueta="Clientes activos" valor={data.totales.clientesActivos} detalle={`${data.totales.clientes} registrados en total`} icono={UserCheck} tono="verde" />
             <StatCard etiqueta="Ingresos de hoy" valor={data.totales.ingresosHoy} detalle="Marcados con DNI" icono={DoorOpen} tono="azul" />

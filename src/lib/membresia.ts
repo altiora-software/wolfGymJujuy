@@ -103,3 +103,33 @@ export function textoVencimiento(diasRestantes: number | null) {
   if (diasRestantes === 1) return "Tu cuota vence mañana.";
   return `Tu cuota vence en ${diasRestantes} días.`;
 }
+
+// ---------- Planes ----------
+
+export type UnidadPlan = "dias" | "meses";
+export type DuracionPlan = { duracion: number; unidad: string };
+
+/** Fin de la membresía según la duración del plan (en días o en meses). */
+export function finSegunPlan(inicio: Date, plan: DuracionPlan | null | undefined) {
+  if (!plan) return sumarMeses(inicio, 1);
+  if (plan.unidad === "dias") return new Date(inicio.getTime() + plan.duracion * MS_DIA);
+  return sumarMeses(inicio, plan.duracion);
+}
+
+/** "1 mes", "15 días", "6 meses", "1 año"... */
+export function textoDuracion(plan: DuracionPlan) {
+  const n = plan.duracion;
+  if (plan.unidad === "dias") {
+    if (n === 1) return "1 día";
+    if (n === 7) return "1 semana";
+    return `${n} días`;
+  }
+  if (n === 12) return "1 año";
+  return n === 1 ? "1 mes" : `${n} meses`;
+}
+
+/** Desde cuándo arranca una cuota nueva: si la actual sigue vigente, cuando termina; si no, hoy. */
+export function inicioSugerido(pagos: PagoLike[], hoy = new Date()) {
+  const { vence, diasRestantes } = estadoCuota(pagos, hoy);
+  return vence && diasRestantes != null && diasRestantes >= 0 ? new Date(vence) : hoy;
+}
