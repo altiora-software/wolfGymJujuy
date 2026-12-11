@@ -26,6 +26,8 @@ const DNI = (posicionales[0] ?? process.env.PRUEBA_DNI ?? "").replace(/\D/g, "")
 const DNI_ENTRENADOR = (valor("--entrenador") ?? process.env.PRUEBA_DNI_ENTRENADOR ?? "99999998").replace(/\D/g, "");
 const URL_BASE = (valor("--url") ?? process.env.PRUEBA_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const DEJAR = args.includes("--dejar");
+// Segundo cliente para probar asignar una rutina a varios
+const DNI_OTRO = String(Number(DNI) + 1).padStart(DNI.length, "0");
 
 const PREFIJO = "[PRUEBA]";
 const EMAIL_ADMIN = "prueba-e2e@wolfgym.local";
@@ -95,7 +97,7 @@ const diaSemanaHoy = () => new Date(Date.now() - 3 * 3600 * 1000).getUTCDay();
 
 async function borrarDatosDePrueba() {
   await prisma.user.deleteMany({
-    where: { OR: [{ dni: { in: [DNI, DNI_ENTRENADOR] }, name: { startsWith: PREFIJO } }, { email: EMAIL_ADMIN }] },
+    where: { OR: [{ dni: { in: [DNI, DNI_ENTRENADOR, DNI_OTRO] }, name: { startsWith: PREFIJO } }, { email: EMAIL_ADMIN }] },
   });
   await prisma.ejercicioBase.deleteMany({ where: { nombre: { startsWith: PREFIJO } } });
 }
@@ -107,7 +109,7 @@ async function main() {
 
   // 0. Que los DNI no sean de gente real
   const ocupados = await prisma.user.findMany({
-    where: { dni: { in: [DNI, DNI_ENTRENADOR] }, NOT: { name: { startsWith: PREFIJO } } },
+    where: { dni: { in: [DNI, DNI_ENTRENADOR, DNI_OTRO] }, NOT: { name: { startsWith: PREFIJO } } },
     select: { name: true, dni: true },
   });
   if (ocupados.length) {
@@ -286,6 +288,18 @@ async function main() {
     ok("Ve las entradas y salidas del día", delCliente.length === 2 && delCliente.every((a: { salida: string | null }) => a.salida), delCliente);
     const res = await admin("GET", "/api/admin/resumen");
     ok("El resumen cuenta los ingresos de hoy", res.json.totales?.ingresosHoy >= 2, res.json.totales);
+
+    const otro = await admin("POST", "/api/admin/usuarios", { name: `${PREFIJO} Cliente 2`, dni: DNI_OTRO, role: "USER", activo: true });
+    ok("Crea un segundo cliente", otro.status === 201 || otro.status === 200, otro.json);
+    const otroId = otro.json.usuario?.id ?? otro.json.id;
+    const rutinaAdmin = await admin("PUT", `/api/trainer/rutinas/${clienteId}`, {
+      nombre: `${PREFIJO} Rutina del admin`,
+      dias: [{ diaSemana: 2, ejercicios: [{ nombre: "Sentadilla", series: 5, repeticiones: "5" }] }],
+      tambienA: [otroId],
+    });
+    ok("El admin arma una rutina y la asigna a dos clientes", rutinaAdmin.status === 200 && rutinaAdmin.json.asignadaA === 1, rutinaAdmin.json);
+    const delOtro = await admin("GET", `/api/trainer/rutinas/${otroId}`);
+    ok("El segundo cliente tiene la misma rutina", delOtro.json.rutina?.nombre === `${PREFIJO} Rutina del admin`, delOtro.json);
 
     titulo("9. Cuenta deshabilitada");
     const off = await admin("PATCH", `/api/admin/usuarios/${clienteId}`, { activo: false });
