@@ -5,10 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { KeyRound, LogOut, Menu, X, type LucideIcon } from "lucide-react";
+import { Download, KeyRound, LogOut, Menu, X, type LucideIcon } from "lucide-react";
 import { cx } from "./ui";
 import { cerrarSesion, useApi } from "./useApi";
 import CambiarContrasena from "./CambiarContrasena";
+import ModalInstalar from "../ModalInstalar";
+import { useInstalacion } from "@/lib/instalacion";
 
 export type ItemNav = {
   href: string;
@@ -40,6 +42,8 @@ export default function PanelShell({
   const pathname = usePathname();
   const [abierto, setAbierto] = useState(false);
   const [cambiandoClave, setCambiandoClave] = useState(false);
+  const [instalando, setInstalando] = useState(false);
+  const { instalada } = useInstalacion();
   const { data } = useApi<Sesion>("/api/auth/sesion");
   const sesion = data?.sesion;
 
@@ -81,6 +85,17 @@ export default function PanelShell({
             <p className="text-xs text-neutral-500">{NOMBRE_ROL[sesion.role]}</p>
           </div>
         </div>
+      )}
+      {!instalada && (
+        <button
+          onClick={() => {
+            setAbierto(false);
+            setInstalando(true);
+          }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
+        >
+          <Download size={18} /> Instalar la app
+        </button>
       )}
       <button
         onClick={() => {
@@ -147,6 +162,7 @@ export default function PanelShell({
         </div>
       )}
 
+      <ModalInstalar abierto={instalando} onCerrar={() => setInstalando(false)} />
       {cambiandoClave && <CambiarContrasena modo="propia" onCerrar={() => setCambiandoClave(false)} />}
 
       <main className={cx("lg:pl-64", barraInferior && "pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0")}>
