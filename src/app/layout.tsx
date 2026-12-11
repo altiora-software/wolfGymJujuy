@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { monntserrat } from "./ui/fonts"; // Asegurate de que este font esté bien configurado
+import Analitica from "./components/Analitica";
 
 export const metadata: Metadata = {
   title: "Wolf Gym - Entrená con fuerza",
@@ -21,6 +22,7 @@ export default function RootLayout({
         className={`${monntserrat.className} antialiased bg-[#121212] text-white`}
       >
         {children}
+        <Analitica />
       </body>
     </html>
   );

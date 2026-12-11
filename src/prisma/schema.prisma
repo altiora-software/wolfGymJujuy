@@ -36,6 +36,7 @@ model User {
   registros           RegistroEjercicio[]
   comprobantes        Comprobante[]
   passwordResetTokens PasswordResetToken[]
+  eventos             Evento[]
 }
 
 model Pago {
@@ -252,4 +253,33 @@ model Configuracion {
   // WhatsApp del gimnasio (con código de país, sin +). Lo usan la web y el botón de consultas.
   whatsapp      String      @default("5493884296102")
   updatedAt     DateTime    @updatedAt
+}
+
+// Analítica de uso: cada vez que alguien abre una pantalla de la app o hace algo importante
+// (entrar, marcar un ejercicio, mandar un comprobante, pasar por el kiosco...) queda una fila.
+// Sirve para armar reportes y mostrar que los clientes usan la app.
+model Evento {
+  id          String   @id @default(cuid())
+  // "vista" (abrió una pantalla) o una acción: "login_dni", "kiosco_entrada", "ejercicio_marcado"...
+  tipo        String
+  // Quién (null si es un visitante de la web pública sin sesión)
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  // Rol al momento del evento: "ADMIN", "TRAINER", "USER" o null (visitante)
+  rol         String?
+  // Pantalla donde pasó (ej. "/dashboard/user/rutina")
+  ruta        String?
+  // Identificador anónimo del navegador (para contar visitantes sin sesión)
+  visitante   String?
+  // "celular", "tablet" o "escritorio"
+  dispositivo String?
+  // Si abrió la app instalada en la pantalla de inicio (PWA) o desde el navegador
+  instalada   Boolean?
+  // Detalle extra según el tipo (ej. { "motivo": "cuota" } en un rechazo del kiosco)
+  datos       Json?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([tipo, createdAt])
+  @@index([userId, createdAt])
 }

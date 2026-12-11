@@ -5,6 +5,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { fechaDesdeInput } from "@/lib/membresia";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -23,7 +24,7 @@ const esquema = z.discriminatedUnion("accion", [
 ]);
 
 export async function PUT(req: Request, { params }: Ctx) {
-  const { error } = await exigirRol("ADMIN");
+  const { sesion, error } = await exigirRol("ADMIN");
   if (error) return error;
   const { id } = await params;
 
@@ -37,6 +38,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 
   if (datos.accion === "rechazar") {
     await prisma.comprobante.update({ where: { id }, data: { estado: "RECHAZADO", motivo: datos.motivo || null, revisadoAt: new Date() } });
+    registrarEvento({ tipo: "comprobante_revisado", sesion, req, datos: { resultado: "RECHAZADO", clienteId: c.userId } });
     return NextResponse.json({ success: true });
   }
 
@@ -58,5 +60,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   } catch {
     return NextResponse.json({ message: "Este comprobante ya fue revisado." }, { status: 409 });
   }
+  registrarEvento({ tipo: "comprobante_revisado", sesion, req, datos: { resultado: "APROBADO", clienteId: c.userId, monto: datos.monto } });
+  registrarEvento({ tipo: "pago_registrado", sesion, req, datos: { clienteId: c.userId, monto: datos.monto, metodo: "Transferencia" } });
   return NextResponse.json({ success: true });
 }
