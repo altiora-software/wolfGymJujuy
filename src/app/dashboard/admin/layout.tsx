@@ -10,8 +10,8 @@ const items: ItemNav[] = [
   { href: "/dashboard/admin/entrenadores", label: "Entrenadores", icono: UserCog },
   { href: "/dashboard/admin/pagos", label: "Pagos y cuotas", icono: CreditCard },
   { href: "/dashboard/admin/ingresos", label: "Ingresos", icono: DoorOpen },
-  { href: "/dashboard/trainer", label: "Rutinas", icono: ClipboardList, exacto: true },
-  { href: "/dashboard/trainer/ejercicios", label: "Ejercicios", icono: LibraryBig },
+  { href: "/dashboard/admin/rutinas", label: "Rutinas", icono: ClipboardList },
+  { href: "/dashboard/admin/ejercicios", label: "Ejercicios", icono: LibraryBig },
   { href: "/dashboard/admin/administradores", label: "Administradores", icono: ShieldCheck },
   { href: "/dashboard/admin/configuracion", label: "Pantalla de ingreso", icono: Settings },
 ];

@@ -220,7 +220,7 @@ export default function GestionPersonas({ rol }: { rol: Rol }) {
                         Pagos
                       </Boton>
                       <Link
-                        href={`/dashboard/trainer/rutinas/${p.id}`}
+                        href={`/dashboard/admin/rutinas/${p.id}`}
                         title="Rutina"
                         className="inline-flex items-center rounded-xl px-2 text-neutral-400 hover:bg-white/5 hover:text-white"
                       >
