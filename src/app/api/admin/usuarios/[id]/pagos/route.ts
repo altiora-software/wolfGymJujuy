@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { fechaDesdeInput, sumarMeses } from "@/lib/membresia";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -21,7 +22,7 @@ const esquemaPago = z.object({
 });
 
 export async function POST(req: Request, { params }: Ctx) {
-  const { error } = await exigirRol("ADMIN");
+  const { sesion, error } = await exigirRol("ADMIN");
   if (error) return error;
   const { id } = await params;
 
@@ -41,6 +42,7 @@ export async function POST(req: Request, { params }: Ctx) {
     data: { userId: id, planId, monto, metodo: metodo || null, fechaPago: new Date(), inicioMembresia: inicio, finMembresia: fin },
   });
   if (activar) await prisma.user.update({ where: { id }, data: { activo: true } });
+  registrarEvento({ tipo: "pago_registrado", sesion, req, datos: { clienteId: id, monto: monto ?? null, metodo: metodo || null } });
 
   return NextResponse.json({ success: true, pago }, { status: 201 });
 }

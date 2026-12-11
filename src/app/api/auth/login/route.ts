@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { firmarSesion, rutaInicio, setCookieSesion } from "@/lib/auth";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
     }
 
     const token = await firmarSesion({ id: user.id, name: user.name, role: user.role });
+    registrarEvento({ tipo: "login", sesion: { id: user.id, role: user.role }, req, ruta: "/login" });
     const res = NextResponse.json({
       success: true,
       redirect: rutaInicio(user.role),

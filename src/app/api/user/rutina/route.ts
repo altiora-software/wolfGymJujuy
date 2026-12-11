@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { esquemaRutina, guardarRutina, rutinaActiva } from "@/lib/datos";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -26,5 +27,6 @@ export async function PUT(req: Request) {
   }
 
   const rutina = await guardarRutina(sesion.id, parsed.data, { entrenadorId: null, propia: true });
+  registrarEvento({ tipo: "rutina_propia", sesion, req });
   return NextResponse.json({ success: true, rutina });
 }

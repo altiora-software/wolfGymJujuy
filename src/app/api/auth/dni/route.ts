@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { firmarSesion, rutaInicio, setCookieSesion } from "@/lib/auth";
 import { esquemaDni } from "@/lib/datos";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
 
     // Con la cuota vencida igual puede entrar a su panel: ahí ve el aviso para renovarla.
     const token = await firmarSesion({ id: user.id, name: user.name, role: user.role }, `${DIAS_SESION}d`);
+    registrarEvento({ tipo: "login_dni", sesion: { id: user.id, role: user.role }, req, ruta: "/login" });
     const res = NextResponse.json({ success: true, redirect: rutaInicio(user.role) });
     setCookieSesion(res, token, 60 * 60 * 24 * DIAS_SESION);
     return res;

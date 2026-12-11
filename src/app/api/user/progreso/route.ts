@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { ESTADOS, registrarHoy, resumenProgreso } from "@/lib/progreso";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -31,5 +32,6 @@ export async function PUT(req: Request) {
   const parsed = esquema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ message: "Revisá el peso y las repeticiones." }, { status: 400 });
   const registro = await registrarHoy(sesion.id, parsed.data);
+  registrarEvento({ tipo: "ejercicio_marcado", sesion, req, datos: { ejercicio: parsed.data.nombre, estado: parsed.data.estado } });
   return NextResponse.json({ success: true, registro });
 }

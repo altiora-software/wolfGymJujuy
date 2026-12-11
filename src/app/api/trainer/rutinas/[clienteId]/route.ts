@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { esquemaRutina, guardarRutina, rutinaActiva } from "@/lib/datos";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -52,6 +53,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 
   const rutina = await guardarRutina(clienteId, parsed.data, autor);
   for (const o of otros) await guardarRutina(o.id, parsed.data, autor);
+  registrarEvento({ tipo: "rutina_asignada", sesion, req, datos: { clienteId, clientes: 1 + otros.length } });
 
   // Si un cliente no tenía entrenador asignado, queda asignado a quien le armó la rutina
   if (sesion.role === "TRAINER") {

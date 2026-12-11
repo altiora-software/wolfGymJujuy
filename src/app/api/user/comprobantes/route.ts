@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { MAX_COMPROBANTE, REGEX_ARCHIVO } from "@/lib/planes";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -50,5 +51,6 @@ export async function POST(req: Request) {
     data: { userId: sesion.id, planId: plan.id, planNombre: plan.nombre, monto: plan.precio, archivo, nota: nota || null },
     select: seleccion,
   });
+  registrarEvento({ tipo: "comprobante_enviado", sesion, req, datos: { plan: plan.nombre, monto: plan.precio } });
   return NextResponse.json({ comprobante }, { status: 201 });
 }
