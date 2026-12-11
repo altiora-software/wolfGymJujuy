@@ -33,6 +33,7 @@ model User {
   asistencias         Asistencia[]
   rutinas             Rutina[]             @relation("RutinaCliente")
   rutinasCreadas      Rutina[]             @relation("RutinaEntrenador")
+  registros           RegistroEjercicio[]
   passwordResetTokens PasswordResetToken[]
 }
 
@@ -63,15 +64,47 @@ model Rutina {
   nombre       String
   objetivo     String?
   activa       Boolean     @default(true)
-  clienteId    String
-  cliente      User        @relation("RutinaCliente", fields: [clienteId], references: [id], onDelete: Cascade)
+  // null en las plantillas (rutinas del gym que no son de ningún cliente)
+  clienteId    String?
+  cliente      User?       @relation("RutinaCliente", fields: [clienteId], references: [id], onDelete: Cascade)
   entrenadorId String?
   entrenador   User?       @relation("RutinaEntrenador", fields: [entrenadorId], references: [id], onDelete: SetNull)
   // true = la armó el propio cliente desde su panel (rutina libre, sin entrenador)
   propia       Boolean     @default(false)
+  // Plantilla: rutina modelo que se asigna a clientes o que cada cliente se carga solo
+  plantilla    Boolean     @default(false)
+  // Solo plantillas: "principiante", "intermedio" o "avanzado"
+  nivel        String?
+  // Solo plantillas: si los clientes la ven en "Rutinas del gym" para cargársela
+  publica      Boolean     @default(true)
+  // Plantilla de la que salió esta rutina (si salió de una)
+  origenId     String?
+  origen       Rutina?     @relation("RutinaOrigen", fields: [origenId], references: [id], onDelete: SetNull)
+  copias       Rutina[]    @relation("RutinaOrigen")
   dias         RutinaDia[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+}
+
+// Progreso: lo que el cliente marca como hecho cada día (y con cuánto peso).
+// Se enlaza por nombre normalizado para seguir la evolución aunque cambie la rutina.
+model RegistroEjercicio {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Inicio del día en hora argentina
+  fecha     DateTime
+  clave     String
+  nombre    String
+  hecho     Boolean  @default(true)
+  peso      Float?
+  reps      Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, fecha, clave])
+  @@index([userId, clave])
+  @@index([fecha])
 }
 
 model RutinaDia {

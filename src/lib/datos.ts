@@ -143,50 +143,129 @@ export const esquemaRutina = z.object({
 
 export type RutinaEntrada = z.infer<typeof esquemaRutina>;
 
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** Enlaza cada ejercicio con el catálogo por nombre, para mostrar su imagen y video. */
+async function idsCatalogo(dias: RutinaEntrada["dias"]) {
+  const claves = [...new Set(dias.flatMap((d) => d.ejercicios.map((e) => claveEjercicio(e.nombre))))];
+  const catalogo = await prisma.ejercicioBase.findMany({ where: { clave: { in: claves } }, select: { id: true, clave: true } });
+  return new Map(catalogo.map((c) => [c.clave, c.id]));
+}
+
+/** Los días con sus ejercicios, en el formato que espera Prisma para crearlos. */
+function crearDias(dias: RutinaEntrada["dias"], idPorClave: Map<string, string>) {
+  return {
+    create: dias.map((d) => ({
+      diaSemana: d.diaSemana,
+      titulo: d.titulo ?? null,
+      ejercicios: {
+        create: d.ejercicios.map((e, i) => ({
+          nombre: e.nombre,
+          series: e.series,
+          repeticiones: e.repeticiones ?? null,
+          peso: e.peso ?? null,
+          descanso: e.descanso ?? null,
+          notas: e.notas ?? null,
+          orden: i,
+          baseId: idPorClave.get(claveEjercicio(e.nombre)) ?? null,
+        })),
+      },
+    })),
+  };
+}
+
+async function crearRutinaCliente(
+  tx: Tx,
+  clienteId: string,
+  { nombre, objetivo, dias }: RutinaEntrada,
+  autor: { entrenadorId: string | null; propia: boolean; origenId?: string | null },
+  idPorClave: Map<string, string>
+) {
+  await tx.rutina.updateMany({ where: { clienteId, activa: true }, data: { activa: false } });
+  return tx.rutina.create({
+    data: {
+      nombre,
+      objetivo: objetivo ?? null,
+      clienteId,
+      entrenadorId: autor.entrenadorId,
+      propia: autor.propia,
+      origenId: autor.origenId ?? null,
+      dias: crearDias(dias, idPorClave),
+    },
+    include: includeRutina,
+  });
+}
+
 /**
  * Guarda una rutina nueva y archiva la anterior (queda como historial).
  * Cada ejercicio se enlaza con el catálogo por nombre, para mostrar su imagen y video.
  */
 export async function guardarRutina(
   clienteId: string,
-  { nombre, objetivo, dias }: RutinaEntrada,
+  rutina: RutinaEntrada,
+  autor: { entrenadorId: string | null; propia: boolean; origenId?: string | null }
+) {
+  const idPorClave = await idsCatalogo(rutina.dias);
+  return prisma.$transaction(async (tx) => presentarRutina(await crearRutinaCliente(tx, clienteId, rutina, autor, idPorClave)));
+}
+
+/** Copia una plantilla a varios clientes de una vez (a cada uno le archiva la rutina que tenía). */
+export async function asignarPlantilla(
+  plantillaId: string,
+  clienteIds: string[],
   autor: { entrenadorId: string | null; propia: boolean }
 ) {
-  const claves = [...new Set(dias.flatMap((d) => d.ejercicios.map((e) => claveEjercicio(e.nombre))))];
-  const catalogo = await prisma.ejercicioBase.findMany({ where: { clave: { in: claves } }, select: { id: true, clave: true } });
-  const idPorClave = new Map(catalogo.map((c) => [c.clave, c.id]));
+  const p = await prisma.rutina.findFirst({ where: { id: plantillaId, plantilla: true }, include: includeRutina });
+  if (!p) return null;
+  const rutina: RutinaEntrada = {
+    nombre: p.nombre,
+    objetivo: p.objetivo,
+    dias: p.dias.map((d) => ({
+      diaSemana: d.diaSemana,
+      titulo: d.titulo,
+      ejercicios: d.ejercicios.map((e) => ({
+        nombre: e.nombre,
+        series: e.series,
+        repeticiones: e.repeticiones,
+        peso: e.peso,
+        descanso: e.descanso,
+        notas: e.notas,
+      })),
+    })),
+  };
+  const idPorClave = await idsCatalogo(rutina.dias);
+  await prisma.$transaction(async (tx) => {
+    for (const id of clienteIds) await crearRutinaCliente(tx, id, rutina, { ...autor, origenId: p.id }, idPorClave);
+  });
+  return clienteIds.length;
+}
 
+export const NIVELES = ["principiante", "intermedio", "avanzado"] as const;
+
+export const esquemaPlantilla = esquemaRutina.and(
+  z.object({
+    nivel: z.preprocess((v) => (v === "" ? null : v), z.enum(NIVELES).nullable().optional()),
+    publica: z.boolean().optional(),
+  })
+);
+
+/** Crea una plantilla nueva o reemplaza el contenido de una existente. */
+export async function guardarPlantilla(
+  id: string | null,
+  { nombre, objetivo, dias, nivel, publica }: z.infer<typeof esquemaPlantilla>,
+  entrenadorId: string | null
+) {
+  const idPorClave = await idsCatalogo(dias);
   return prisma.$transaction(async (tx) => {
-    await tx.rutina.updateMany({ where: { clienteId, activa: true }, data: { activa: false } });
-    const nueva = await tx.rutina.create({
-      data: {
-        nombre,
-        objetivo: objetivo ?? null,
-        clienteId,
-        entrenadorId: autor.entrenadorId,
-        propia: autor.propia,
-        dias: {
-          create: dias.map((d) => ({
-            diaSemana: d.diaSemana,
-            titulo: d.titulo ?? null,
-            ejercicios: {
-              create: d.ejercicios.map((e, i) => ({
-                nombre: e.nombre,
-                series: e.series,
-                repeticiones: e.repeticiones ?? null,
-                peso: e.peso ?? null,
-                descanso: e.descanso ?? null,
-                notas: e.notas ?? null,
-                orden: i,
-                baseId: idPorClave.get(claveEjercicio(e.nombre)) ?? null,
-              })),
-            },
-          })),
-        },
-      },
-      include: includeRutina,
+    const datos = { nombre, objetivo: objetivo ?? null, nivel: nivel ?? null, publica: publica ?? true };
+    if (id) {
+      await tx.rutinaDia.deleteMany({ where: { rutinaId: id } });
+      return tx.rutina.update({ where: { id }, data: { ...datos, dias: crearDias(dias, idPorClave) }, select: { id: true } });
+    }
+    return tx.rutina.create({
+      data: { ...datos, plantilla: true, activa: true, entrenadorId, dias: crearDias(dias, idPorClave) },
+      select: { id: true },
     });
-    return presentarRutina(nueva);
   });
 }
 

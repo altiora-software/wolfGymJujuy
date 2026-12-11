@@ -1,9 +1,11 @@
 "use client";
-// Editor de rutina semanal. Lo usan los entrenadores (para un alumno) y el propio cliente (rutina libre).
+// Editor de rutina semanal. Lo usan los entrenadores (para un alumno o una plantilla del gym) y el propio cliente (rutina libre).
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, LibraryBig, Plus, Search, Trash2, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, LayoutTemplate, LibraryBig, Plus, Search, Trash2, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import AsignarPlantilla, { ElegirPlantilla } from "./AsignarPlantilla";
 import { Boton, Campo, Card, Cargando, MensajeError, Modal, PageHeader, Vacio, claseInput, cx } from "./ui";
 import { enviar, useApi } from "./useApi";
 import { MiniaturaEjercicio, iconoGrupo } from "./MediaEjercicio";
@@ -19,6 +21,8 @@ type RutinaApi = {
   objetivo: string | null;
   updatedAt: string;
   propia?: boolean;
+  nivel?: string | null;
+  publica?: boolean;
   entrenador: { name: string } | null;
   dias: {
     diaSemana: number;
@@ -27,7 +31,7 @@ type RutinaApi = {
   }[];
 };
 
-type Respuesta = { cliente: { id: string; name: string; dni: string | null }; rutina: RutinaApi | null };
+type Respuesta = { cliente?: { id: string; name: string; dni: string | null }; rutina: RutinaApi | null };
 
 export type EjercicioCatalogo = {
   id: string;
@@ -48,13 +52,21 @@ export default function EditorRutina({
   endpoint,
   volver,
   propia = false,
+  plantilla,
 }: {
   /** GET devuelve { cliente, rutina } y PUT guarda la rutina */
   endpoint: string;
   volver: { href: string; label: string };
   /** true cuando el cliente arma su propia rutina */
   propia?: boolean;
+  /** Plantilla del gym (sin cliente): `base` es la ruta de las plantillas, para ir a la recién creada */
+  plantilla?: { base: string };
 }) {
+  const router = useRouter();
+  const [nivel, setNivel] = useState("");
+  const [publica, setPublica] = useState(true);
+  const [asignando, setAsignando] = useState(false);
+  const [eligiendoPlantilla, setEligiendoPlantilla] = useState(false);
   const { data, cargando, error, recargar } = useApi<Respuesta>(endpoint);
   const { data: datosCatalogo } = useApi<{ ejercicios: EjercicioCatalogo[] }>("/api/ejercicios");
   const catalogo = useMemo(() => datosCatalogo?.ejercicios ?? [], [datosCatalogo]);
@@ -76,9 +88,15 @@ export default function EditorRutina({
   const [datosCargados, setDatosCargados] = useState<Respuesta | null>(null);
   if (data && data !== datosCargados) {
     setDatosCargados(data);
-    const r = data.rutina;
-    setNombre(r?.nombre ?? (propia ? "Mi rutina" : "Rutina de fuerza"));
+    cargarEnFormulario(data.rutina);
+  }
+
+  // Pasa una rutina (la guardada o una plantilla elegida) al formulario
+  function cargarEnFormulario(r: RutinaApi | null) {
+    setNombre(r?.nombre ?? (propia ? "Mi rutina" : plantilla ? "" : "Rutina de fuerza"));
     setObjetivo(r?.objetivo ?? "");
+    setNivel(r?.nivel ?? "");
+    setPublica(r?.publica ?? true);
     const ds: DiaForm[] = (r?.dias ?? []).map((d) => ({
       diaSemana: d.diaSemana,
       titulo: d.titulo ?? "",
@@ -94,6 +112,20 @@ export default function EditorRutina({
     setDias(ds);
     setDiaActivo(ds.length ? ordenar(ds)[0].diaSemana : null);
   }
+
+  const usarPlantilla = async (id: string) => {
+    setEligiendoPlantilla(false);
+    try {
+      const res = await fetch(`/api/plantillas/${id}`, { cache: "no-store" }).then((r) => r.json());
+      if (res.rutina) {
+        cargarEnFormulario(res.rutina);
+        setGuardado(false);
+        setAviso("Plantilla cargada. Ajustala si hace falta y tocá Guardar.");
+      }
+    } catch {
+      setErrorForm("No se pudo cargar la plantilla.");
+    }
+  };
 
   const alternarDia = (d: number) => {
     setGuardado(false);
@@ -133,10 +165,11 @@ export default function EditorRutina({
     setErrorForm(null);
     setAviso(null);
     try {
-      const res = await enviar<{ asignadaA?: number }>(endpoint, "PUT", {
-        tambienA: propia ? undefined : tambienA,
+      const res = await enviar<{ asignadaA?: number; id?: string }>(endpoint, "PUT", {
+        tambienA: propia || plantilla ? undefined : tambienA,
         nombre,
         objetivo,
+        ...(plantilla ? { nivel, publica } : {}),
         dias: ordenar(dias).map((d) => ({
           diaSemana: d.diaSemana,
           titulo: d.titulo,
@@ -144,6 +177,11 @@ export default function EditorRutina({
         })),
       });
       setGuardado(true);
+      // Plantilla recién creada: pasamos a su página para seguir editándola
+      if (plantilla && endpoint.endsWith("/nueva") && res.id) {
+        router.replace(`${plantilla.base}/${res.id}`);
+        return;
+      }
       if (res.asignadaA) {
         setAviso(`Rutina guardada y asignada también a ${res.asignadaA} ${res.asignadaA === 1 ? "cliente" : "clientes"}.`);
         setTambienA([]);
@@ -160,7 +198,7 @@ export default function EditorRutina({
   const diasLibres = ORDEN_SEMANA.filter((d) => !dias.some((x) => x.diaSemana === d));
 
   if (cargando && !data) return <Cargando />;
-  if (error || !data) return <MensajeError>{error ?? "No se encontró el cliente."}</MensajeError>;
+  if (error || !data) return <MensajeError>{error ?? "No se encontró la rutina."}</MensajeError>;
 
   return (
     <>
@@ -168,9 +206,11 @@ export default function EditorRutina({
         <ArrowLeft size={16} /> {volver.label}
       </Link>
       <PageHeader
-        titulo={propia ? "Armá tu rutina" : `Rutina de ${data.cliente.name}`}
+        titulo={plantilla ? (data.rutina ? `Plantilla: ${data.rutina.nombre}` : "Nueva rutina del gym") : propia ? "Armá tu rutina" : `Rutina de ${data.cliente?.name ?? ""}`}
         descripcion={
-          propia
+          plantilla
+            ? "Una rutina modelo, sin cliente. Después la asignás a quien la necesite, y si es pública cada cliente se la puede cargar solo."
+            : propia
             ? data.rutina
               ? `Última actualización ${formatoFecha(data.rutina.updatedAt)}${
                   data.rutina.entrenador && !data.rutina.propia ? ` por ${data.rutina.entrenador.name}. Si la cambiás, pasa a ser tu rutina propia` : ""
@@ -183,9 +223,21 @@ export default function EditorRutina({
             : "Todavía no tiene rutina. Elegí los días que entrena y cargá los ejercicios."
         }
         acciones={
-          <Boton onClick={guardar} cargando={guardando} disabled={!dias.length}>
-            <Check size={16} /> {guardado ? "Guardada" : "Guardar rutina"}
-          </Boton>
+          <>
+            {!plantilla && (
+              <Boton variante="secundario" onClick={() => setEligiendoPlantilla(true)}>
+                <LayoutTemplate size={16} /> {propia ? "Partir de una rutina del gym" : "Usar una plantilla"}
+              </Boton>
+            )}
+            {plantilla && data.rutina && (
+              <Boton variante="secundario" onClick={() => setAsignando(true)}>
+                <Users size={16} /> Asignar a clientes
+              </Boton>
+            )}
+            <Boton onClick={guardar} cargando={guardando} disabled={!dias.length}>
+              <Check size={16} /> {guardado ? "Guardada" : "Guardar rutina"}
+            </Boton>
+          </>
         }
       />
 
@@ -198,6 +250,22 @@ export default function EditorRutina({
             <Campo etiqueta="Objetivo (opcional)">
               <input value={objetivo} onChange={(e) => { setObjetivo(e.target.value); setGuardado(false); }} className={claseInput} placeholder="Ej: hipertrofia, bajar de peso, fuerza..." />
             </Campo>
+            {plantilla && (
+              <>
+                <Campo etiqueta="Nivel">
+                  <select value={nivel} onChange={(e) => { setNivel(e.target.value); setGuardado(false); }} className={claseInput}>
+                    <option value="">Para todos</option>
+                    <option value="principiante">Principiante</option>
+                    <option value="intermedio">Intermedio</option>
+                    <option value="avanzado">Avanzado</option>
+                  </select>
+                </Campo>
+                <label className="flex items-center gap-3 self-end rounded-xl bg-white/5 px-3 py-2.5 text-sm">
+                  <input type="checkbox" checked={publica} onChange={(e) => { setPublica(e.target.checked); setGuardado(false); }} className="h-4 w-4 accent-red-600" />
+                  Los clientes la ven y se la pueden cargar
+                </label>
+              </>
+            )}
           </div>
         </Card>
 
@@ -368,7 +436,7 @@ export default function EditorRutina({
           </Card>
         )}
 
-        {!propia && <AsignarOtros excluir={data.cliente.id} elegidos={tambienA} onCambio={setTambienA} />}
+        {!propia && !plantilla && data.cliente && <AsignarOtros excluir={data.cliente.id} elegidos={tambienA} onCambio={setTambienA} />}
 
         <MensajeError>{errorForm}</MensajeError>
         {aviso && <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{aviso}</p>}
@@ -378,6 +446,10 @@ export default function EditorRutina({
           </Boton>
         </div>
       </div>
+      {asignando && data.rutina && (
+        <AsignarPlantilla plantilla={{ id: data.rutina.id, nombre: data.rutina.nombre }} onCerrar={() => setAsignando(false)} />
+      )}
+      {eligiendoPlantilla && <ElegirPlantilla onCerrar={() => setEligiendoPlantilla(false)} onElegir={usarPlantilla} />}
     </>
   );
 }
