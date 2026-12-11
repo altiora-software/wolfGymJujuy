@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, CalendarClock, Flame, Moon, PencilLine, Plus } from "lucide-react";
+import { CalendarCheck, CalendarClock, Flame, LayoutTemplate, Moon, PartyPopper, PencilLine, Plus, TrendingUp } from "lucide-react";
 import { BadgeCuota, Card, Cargando, MensajeError, PageHeader, StatCard, cx } from "@/app/components/panel/ui";
-import { useApi } from "@/app/components/panel/useApi";
-import VistaRutinaDia, { type EjercicioVista } from "@/app/components/panel/VistaRutinaDia";
+import { enviar, useApi } from "@/app/components/panel/useApi";
+import VistaRutinaDia, { type EjercicioVista, type RegistroHoy } from "@/app/components/panel/VistaRutinaDia";
+import type { DatosProgreso } from "@/app/components/panel/ProgresoVista";
+import { claveEjercicio } from "@/lib/ejercicios";
 import { DIAS_SEMANA, ORDEN_SEMANA, fechaAInput, formatoFecha, formatoPesos, textoVencimiento, type EstadoCuota } from "@/lib/membresia";
 
 type Datos = {
@@ -30,6 +32,28 @@ type Datos = {
 export default function PanelCliente() {
   const { data, cargando, error } = useApi<Datos>("/api/user/me");
   const [diaVisto, setDiaVisto] = useState<number | null>(null);
+  const progreso = useApi<DatosProgreso>("/api/user/progreso");
+  const [errorProgreso, setErrorProgreso] = useState<string | null>(null);
+
+  // Lo marcado hoy, por nombre normalizado del ejercicio
+  const registros = useMemo(
+    () => Object.fromEntries((progreso.data?.hoy ?? []).map((r) => [r.clave, { hecho: r.hecho, peso: r.peso, reps: r.reps }])) as Record<string, RegistroHoy>,
+    [progreso.data]
+  );
+  const ultimoPeso = useMemo(() => Object.fromEntries((progreso.data?.ejercicios ?? []).map((e) => [e.clave, e.ultimo])), [progreso.data]);
+
+  const registrar = async (nombre: string, r: RegistroHoy) => {
+    const clave = claveEjercicio(nombre);
+    setErrorProgreso(null);
+    // Se actualiza al instante y después se confirma con el servidor
+    progreso.setData((d) => d && { ...d, hoy: [...d.hoy.filter((x) => x.clave !== clave), { clave, ...r }] });
+    try {
+      await enviar("/api/user/progreso", "PUT", { nombre, ...r });
+    } catch (e) {
+      setErrorProgreso((e as Error).message);
+    }
+    progreso.recargar();
+  };
 
   if (cargando && !data) return <Cargando />;
   if (error || !data) return <MensajeError>{error}</MensajeError>;
@@ -65,7 +89,15 @@ export default function PanelCliente() {
           icono={CalendarClock}
           tono={cuota.estado === "al_dia" ? "verde" : cuota.estado === "por_vencer" ? "amarillo" : "rojo"}
         />
-        <StatCard etiqueta="Entrenamientos este mes" valor={ingresosMes} icono={Flame} tono="rojo" />
+        <Link href="/dashboard/user/progreso" className="block transition hover:-translate-y-0.5">
+          <StatCard
+            etiqueta="Esta semana"
+            valor={progreso.data ? `${progreso.data.estaSemana} / ${progreso.data.diasPlanificados || 3} días` : "—"}
+            detalle={`${ingresosMes} ingresos este mes${progreso.data?.racha ? ` · racha de ${progreso.data.racha} ${progreso.data.racha === 1 ? "semana" : "semanas"}` : ""}`}
+            icono={Flame}
+            tono="rojo"
+          />
+        </Link>
         <StatCard
           etiqueta="Último ingreso"
           valor={<span className="text-xl">{user.asistencias[0] ? formatoFecha(user.asistencias[0].fecha) : "—"}</span>}
@@ -94,14 +126,22 @@ export default function PanelCliente() {
             <div className="rounded-xl border border-dashed border-white/10 p-6 text-center">
               <p className="text-sm text-neutral-300">Todavía no tenés una rutina armada.</p>
               <p className="mx-auto mt-1 max-w-sm text-xs text-neutral-500">
-                Armala vos con los ejercicios del catálogo (cada uno trae imagen y video) o pedísela a un entrenador.
+                Elegí una de las rutinas que armaron los entrenadores, armala vos con los ejercicios del catálogo o pedísela a un entrenador.
               </p>
-              <Link
-                href="/dashboard/user/rutina"
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
-              >
-                <Plus size={16} /> Armar mi rutina
-              </Link>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Link
+                  href="/dashboard/user/plantillas"
+                  className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+                >
+                  <LayoutTemplate size={16} /> Ver rutinas del gym
+                </Link>
+                <Link
+                  href="/dashboard/user/rutina"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white/5 px-4 py-2.5 text-sm font-semibold text-neutral-200 ring-1 ring-white/10 transition hover:bg-white/10"
+                >
+                  <Plus size={16} /> Armar la mía
+                </Link>
+              </div>
             </div>
           ) : (
             <>
@@ -127,8 +167,16 @@ export default function PanelCliente() {
                 {dia === hoy ? "Hoy" : DIAS_SEMANA[dia]}
                 {delDia?.titulo ? ` · ${delDia.titulo}` : ""}
               </p>
+              {delDia && dia === hoy && (
+                <ProgresoHoy hechos={delDia.ejercicios.filter((e) => registros[claveEjercicio(e.nombre)]?.hecho).length} total={delDia.ejercicios.length} />
+              )}
+              <MensajeError>{errorProgreso}</MensajeError>
               {delDia ? (
-                <VistaRutinaDia key={dia} ejercicios={delDia.ejercicios} />
+                <VistaRutinaDia
+                  key={dia}
+                  ejercicios={delDia.ejercicios}
+                  progreso={dia === hoy ? { registros, ultimoPeso, onCambio: registrar } : undefined}
+                />
               ) : (
                 <div className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-4 text-sm text-neutral-400">
                   <Moon size={18} /> Día de descanso. ¡Recuperar también es entrenar!
@@ -138,7 +186,7 @@ export default function PanelCliente() {
                 {[
                   rutina.objetivo && `Objetivo: ${rutina.objetivo}`,
                   rutina.propia ? "Rutina armada por vos" : rutina.entrenador && `Armada por ${rutina.entrenador.name}`,
-                  "Tocá un ejercicio para ver la técnica",
+                  dia === hoy ? "Marcá cada ejercicio al terminarlo y tocalo para anotar el peso o ver la técnica" : "Tocá un ejercicio para ver la técnica",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -165,5 +213,27 @@ export default function PanelCliente() {
         </Card>
       </div>
     </>
+  );
+}
+
+/** Barra con lo que lleva hecho hoy. */
+function ProgresoHoy({ hechos, total }: { hechos: number; total: number }) {
+  const pct = total ? Math.round((hechos / total) * 100) : 0;
+  const completo = total > 0 && hechos === total;
+  return (
+    <div className={cx("mb-4 rounded-xl border p-3", completo ? "border-emerald-500/30 bg-emerald-500/10" : "border-white/5 bg-white/[0.03]")}>
+      <div className="mb-2 flex items-center justify-between text-sm">
+        <span className={cx("flex items-center gap-2 font-semibold", completo ? "text-emerald-300" : "text-white")}>
+          {completo ? <PartyPopper size={16} /> : <TrendingUp size={16} className="text-red-400" />}
+          {completo ? "¡Entrenamiento completo!" : hechos ? "Vas muy bien, seguí así" : "Entrenamiento de hoy"}
+        </span>
+        <span className="tabular-nums text-neutral-400">
+          {hechos} de {total}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-white/5">
+        <div className={cx("h-full rounded-full transition-all duration-500", completo ? "bg-emerald-500" : "bg-red-500")} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }
