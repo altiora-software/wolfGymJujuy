@@ -37,7 +37,10 @@ export default function PanelCliente() {
 
   // Lo marcado hoy, por nombre normalizado del ejercicio
   const registros = useMemo(
-    () => Object.fromEntries((progreso.data?.hoy ?? []).map((r) => [r.clave, { hecho: r.hecho, peso: r.peso, reps: r.reps }])) as Record<string, RegistroHoy>,
+    () =>
+      Object.fromEntries(
+        (progreso.data?.hoy ?? []).map((r) => [r.clave, { estado: r.estado, seriesHechas: r.seriesHechas, peso: r.peso, reps: r.reps }])
+      ) as Record<string, RegistroHoy>,
     [progreso.data]
   );
   const ultimoPeso = useMemo(() => Object.fromEntries((progreso.data?.ejercicios ?? []).map((e) => [e.clave, e.ultimo])), [progreso.data]);
@@ -171,7 +174,11 @@ export default function PanelCliente() {
                 {delDia?.titulo ? ` · ${delDia.titulo}` : ""}
               </p>
               {delDia && dia === hoy && (
-                <ProgresoHoy hechos={delDia.ejercicios.filter((e) => registros[claveEjercicio(e.nombre)]?.hecho).length} total={delDia.ejercicios.length} />
+                <ProgresoHoy
+                  hechos={delDia.ejercicios.filter((e) => registros[claveEjercicio(e.nombre)]?.estado === "terminado").length}
+                  aMedias={delDia.ejercicios.filter((e) => ["en_curso", "pausado"].includes(registros[claveEjercicio(e.nombre)]?.estado ?? "")).length}
+                  total={delDia.ejercicios.length}
+                />
               )}
               <MensajeError>{errorProgreso}</MensajeError>
               {delDia ? (
@@ -189,7 +196,7 @@ export default function PanelCliente() {
                 {[
                   rutina.objetivo && `Objetivo: ${rutina.objetivo}`,
                   rutina.propia ? "Rutina armada por vos" : rutina.entrenador && `Armada por ${rutina.entrenador.name}`,
-                  dia === hoy ? "Marcá cada ejercicio al terminarlo y tocalo para anotar el peso o ver la técnica" : "Tocá un ejercicio para ver la técnica",
+                  dia === hoy ? "Empezá, pausá o terminá cada ejercicio con sus botones; tocalo para anotar el peso o ver la técnica" : "Tocá un ejercicio para ver la técnica",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -226,24 +233,34 @@ export default function PanelCliente() {
   );
 }
 
-/** Barra con lo que lleva hecho hoy. */
-function ProgresoHoy({ hechos, total }: { hechos: number; total: number }) {
-  const pct = total ? Math.round((hechos / total) * 100) : 0;
+/** Barra con lo que lleva hecho hoy: terminados en verde/rojo y a medias en ámbar. */
+function ProgresoHoy({ hechos, aMedias, total }: { hechos: number; aMedias: number; total: number }) {
   const completo = total > 0 && hechos === total;
+  const pendientes = total - hechos - aMedias;
   return (
     <div className={cx("mb-4 rounded-xl border p-3", completo ? "border-emerald-500/30 bg-emerald-500/10" : "border-white/5 bg-white/[0.03]")}>
-      <div className="mb-2 flex items-center justify-between text-sm">
+      <div className="mb-2 flex items-center justify-between gap-2 text-sm">
         <span className={cx("flex items-center gap-2 font-semibold", completo ? "text-emerald-300" : "text-white")}>
           {completo ? <PartyPopper size={16} /> : <TrendingUp size={16} className="text-red-400" />}
-          {completo ? "¡Entrenamiento completo!" : hechos ? "Vas muy bien, seguí así" : "Entrenamiento de hoy"}
+          {completo ? "¡Entrenamiento completo!" : hechos || aMedias ? "Vas muy bien, seguí así" : "Entrenamiento de hoy"}
         </span>
         <span className="tabular-nums text-neutral-400">
-          {hechos} de {total}
+          {hechos} de {total} terminados
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-white/5">
-        <div className={cx("h-full rounded-full transition-all duration-500", completo ? "bg-emerald-500" : "bg-red-500")} style={{ width: `${pct}%` }} />
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+        {Array.from({ length: total }, (_, i) => (
+          <span
+            key={i}
+            className={cx("flex-1 transition-colors duration-500", i < hechos ? (completo ? "bg-emerald-500" : "bg-red-500") : i < hechos + aMedias ? "bg-amber-400" : "bg-white/10")}
+          />
+        ))}
       </div>
+      {!completo && (aMedias > 0 || pendientes > 0) && (
+        <p className="mt-2 text-xs text-neutral-500">
+          {[aMedias && `${aMedias} a medias`, pendientes && `${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"}`].filter(Boolean).join(" · ")}
+        </p>
+      )}
     </div>
   );
 }

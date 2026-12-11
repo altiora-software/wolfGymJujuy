@@ -3,15 +3,18 @@
 // Lo ven el cliente (Mi progreso) y su entrenador o el admin (desde la lista de alumnos).
 
 import { useMemo, useState } from "react";
-import { CalendarCheck, Flame, Search, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Flame, Search, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import { Card, StatCard, Vacio, claseInput, cx } from "./ui";
 import { claveEjercicio } from "@/lib/ejercicios";
-import { DIAS_SEMANA, fechaAInput, formatoFecha } from "@/lib/membresia";
+import { formatoFecha } from "@/lib/membresia";
 
 export type DatosProgreso = {
-  hoy: { clave: string; hecho: boolean; peso: number | null; reps: number | null }[];
-  diasEntrenados: string[];
-  semanas: { inicio: string; dias: number }[];
+  hoy: { clave: string; estado: "pendiente" | "en_curso" | "pausado" | "terminado"; seriesHechas: number | null; peso: number | null; reps: number | null }[];
+  /** Hoy y el primer día con datos, como AAAA-MM-DD (hora argentina) */
+  hoyIso: string;
+  desde: string;
+  /** Por día: ejercicios terminados y a medias */
+  dias: Record<string, { terminados: number; aMedias: number }>;
   racha: number;
   estaSemana: number;
   diasPlanificados: number;
@@ -27,15 +30,16 @@ export type DatosProgreso = {
   }[];
 };
 
-const MS_DIA = 24 * 60 * 60 * 1000;
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const CABECERA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const kg = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} kg`;
 
 export default function ProgresoVista({ datos, propio = true }: { datos: DatosProgreso; propio?: boolean }) {
   const [busqueda, setBusqueda] = useState("");
   const meta = datos.diasPlanificados || 3;
   const pct = Math.min(100, Math.round((datos.estaSemana / meta) * 100));
-  const entrenados = useMemo(() => new Set(datos.diasEntrenados), [datos.diasEntrenados]);
-  const hoyIso = fechaAInput(new Date());
+  const mesActual = datos.hoyIso.slice(0, 7);
+  const diasMes = useMemo(() => Object.keys(datos.dias).filter((iso) => iso.startsWith(mesActual)).length, [datos.dias, mesActual]);
 
   const q = claveEjercicio(busqueda);
   const ejercicios = datos.ejercicios.filter((e) => !q || e.clave.includes(q));
@@ -57,53 +61,11 @@ export default function ProgresoVista({ datos, propio = true }: { datos: DatosPr
           </p>
         </div>
         <StatCard etiqueta="Racha" valor={datos.racha} detalle={datos.racha === 1 ? "Semana entrenando" : "Semanas seguidas entrenando"} icono={Flame} tono="rojo" />
-        <StatCard etiqueta="Días entrenados" valor={datos.diasEntrenados.length} detalle="En las últimas 12 semanas" icono={CalendarCheck} tono="verde" />
+        <StatCard etiqueta="Días entrenados" valor={diasMes} detalle={`En ${MESES[Number(mesActual.slice(5)) - 1].toLowerCase()}`} icono={CalendarCheck} tono="verde" />
         <StatCard etiqueta="Ejercicios completados" valor={datos.ejerciciosHechos} detalle="Desde que empezaste a registrar" icono={Trophy} tono="amarillo" />
       </div>
 
-      <Card titulo="Últimas 12 semanas">
-        {/* Calendario: una columna por semana, una fila por día (lunes arriba) */}
-        <div className="overflow-x-auto">
-          <div className="flex min-w-max gap-3">
-            <div className="flex flex-col gap-1 text-[10px] leading-none text-neutral-500">
-              <span className="mb-0.5 h-4" />
-              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                <span key={d} className="flex h-4 items-center sm:h-5">
-                  {DIAS_SEMANA[d].slice(0, 3)}
-                </span>
-              ))}
-            </div>
-            {datos.semanas.map((s) => {
-              const inicio = new Date(s.inicio).getTime();
-              return (
-                <div key={s.inicio} className="flex flex-col items-center">
-                  <span className="mb-1.5 flex h-4 items-end text-[10px] leading-none tabular-nums text-neutral-500">{new Date(inicio + 12 * 3600 * 1000).getUTCDate()}</span>
-                  <div className="flex flex-col gap-1">
-                    {Array.from({ length: 7 }, (_, i) => {
-                      const iso = fechaAInput(new Date(inicio + i * MS_DIA + 12 * 3600 * 1000));
-                      const si = entrenados.has(iso);
-                      const futuro = iso > hoyIso;
-                      return (
-                        <span
-                          key={i}
-                          title={`${formatoFecha(iso + "T12:00:00-03:00")}${si ? " · entrenó" : ""}`}
-                          className={cx(
-                            "h-4 w-4 rounded sm:h-5 sm:w-5",
-                            si ? "bg-red-500 shadow-[0_0_8px] shadow-red-500/40" : futuro ? "bg-transparent ring-1 ring-white/5" : "bg-white/[0.06]",
-                            iso === hoyIso && "ring-2 ring-white/60"
-                          )}
-                        />
-                      );
-                    })}
-                  </div>
-                  <span className="mt-1.5 text-[10px] font-semibold tabular-nums text-neutral-400">{s.dias || ""}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-neutral-500">Cada cuadradito rojo es un día con ejercicios marcados como hechos. Abajo, los días de cada semana.</p>
-      </Card>
+      <CalendarioMes dias={datos.dias} hoyIso={datos.hoyIso} desde={datos.desde} />
 
       <Card
         titulo="Evolución del peso"
@@ -189,5 +151,110 @@ function Sparkline({ valores }: { valores: number[] }) {
       <path d={linea} fill="none" stroke="rgb(248 113 113)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       <circle cx={ux} cy={uy} r="3.5" fill="white" />
     </svg>
+  );
+}
+
+/** Calendario real del mes (lunes a domingo), con el número de cada día y cómo entrenó. Se puede ir a meses anteriores. */
+function CalendarioMes({ dias, hoyIso, desde }: { dias: DatosProgreso["dias"]; hoyIso: string; desde: string }) {
+  const [anioHoy, mesHoy] = hoyIso.split("-").map(Number);
+  const [anioMin, mesMin] = desde.split("-").map(Number);
+  const [vista, setVista] = useState({ anio: anioHoy, mes: mesHoy });
+  const { anio, mes } = vista;
+
+  const esPrimero = anio === anioMin && mes === mesMin;
+  const esActual = anio === anioHoy && mes === mesHoy;
+  const mover = (delta: number) => {
+    const d = new Date(Date.UTC(anio, mes - 1 + delta, 1));
+    setVista({ anio: d.getUTCFullYear(), mes: d.getUTCMonth() + 1 });
+  };
+
+  const cantidad = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  // Columna del día 1: lunes = 0 ... domingo = 6
+  const offset = (new Date(Date.UTC(anio, mes - 1, 1)).getUTCDay() + 6) % 7;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const celdas = [...Array.from({ length: offset }, () => null), ...Array.from({ length: cantidad }, (_, i) => i + 1)];
+
+  const delMes = Object.entries(dias).filter(([iso]) => iso.startsWith(`${anio}-${pad(mes)}`));
+  const entrenados = delMes.length;
+  const terminados = delMes.reduce((n, [, d]) => n + d.terminados, 0);
+  const completos = delMes.filter(([, d]) => d.terminados > 0 && d.aMedias === 0).length;
+
+  return (
+    <Card
+      titulo={`${MESES[mes - 1]} ${anio}`}
+      accion={
+        <div className="flex items-center gap-1">
+          <button onClick={() => mover(-1)} disabled={esPrimero} aria-label="Mes anterior" className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/5 hover:text-white disabled:opacity-30">
+            <ChevronLeft size={18} />
+          </button>
+          {!esActual && (
+            <button onClick={() => setVista({ anio: anioHoy, mes: mesHoy })} className="rounded-lg px-2 py-1 text-xs font-medium text-red-400 hover:bg-white/5">
+              Hoy
+            </button>
+          )}
+          <button onClick={() => mover(1)} disabled={esActual} aria-label="Mes siguiente" className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/5 hover:text-white disabled:opacity-30">
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      }
+    >
+      <div className="mx-auto max-w-md">
+        <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+          {CABECERA.map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {celdas.map((dia, i) => {
+            if (dia == null) return <span key={`v${i}`} />;
+            const iso = `${anio}-${pad(mes)}-${pad(dia)}`;
+            const d = dias[iso];
+            const futuro = iso > hoyIso;
+            const completo = d && d.terminados > 0 && d.aMedias === 0;
+            const parcial = d && !completo;
+            return (
+              <div
+                key={iso}
+                title={
+                  d
+                    ? `${formatoFecha(`${iso}T12:00:00-03:00`)}: ${d.terminados} terminado${d.terminados === 1 ? "" : "s"}${d.aMedias ? `, ${d.aMedias} a medias` : ""}`
+                    : formatoFecha(`${iso}T12:00:00-03:00`)
+                }
+                className={cx(
+                  "relative flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-semibold tabular-nums transition",
+                  completo && "bg-red-600 text-white shadow-[0_0_10px] shadow-red-600/40",
+                  parcial && "bg-amber-500/20 text-amber-200 ring-1 ring-inset ring-amber-500/50",
+                  !d && !futuro && "bg-white/[0.05] text-neutral-400",
+                  !d && futuro && "text-neutral-700 ring-1 ring-inset ring-white/5",
+                  iso === hoyIso && "outline outline-2 outline-offset-2 outline-white/70"
+                )}
+              >
+                {dia}
+                {d && <span className="absolute bottom-0.5 text-[9px] font-medium opacity-80">{d.terminados + d.aMedias}</span>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-neutral-400">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded bg-red-600" /> Terminó lo que hizo
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded bg-amber-500/20 ring-1 ring-inset ring-amber-500/50" /> Quedó algo a medias
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded bg-white/[0.05]" /> Sin entrenar
+          </span>
+        </div>
+        <p className="mt-3 text-center text-sm text-neutral-300">
+          {entrenados
+            ? `${entrenados} ${entrenados === 1 ? "día entrenado" : "días entrenados"} · ${completos} ${completos === 1 ? "completo" : "completos"} · ${terminados} ${terminados === 1 ? "ejercicio terminado" : "ejercicios terminados"}`
+            : esActual
+            ? "Todavía no hay entrenamientos este mes."
+            : "Sin entrenamientos en este mes."}
+        </p>
+        <p className="mt-1 text-center text-[11px] text-neutral-500">El número chico de cada día es la cantidad de ejercicios que trabajó.</p>
+      </div>
+    </Card>
   );
 }

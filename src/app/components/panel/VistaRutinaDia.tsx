@@ -2,7 +2,7 @@
 // Muestra los ejercicios de un día de rutina (panel del cliente y pantalla de ingreso),
 // con la imagen o ícono de cada uno y, al tocarlo, la técnica en video.
 import { useState } from "react";
-import { Check, ChevronDown, Dumbbell, PlayCircle } from "lucide-react";
+import { Check, ChevronDown, Dumbbell, Pause, Play, PlayCircle, RotateCcw } from "lucide-react";
 import { claveEjercicio } from "@/lib/ejercicios";
 import { ImagenEjercicio, MiniaturaEjercicio, VideoEjercicio, type MediaEjercicio } from "./MediaEjercicio";
 import { cx } from "./ui";
@@ -17,9 +17,12 @@ export type EjercicioVista = {
   media?: MediaEjercicio | null;
 };
 
-export type RegistroHoy = { hecho: boolean; peso: number | null; reps: number | null };
+export type EstadoEjercicio = "pendiente" | "en_curso" | "pausado" | "terminado";
+export type RegistroHoy = { estado: EstadoEjercicio; seriesHechas: number | null; peso: number | null; reps: number | null };
 
-/** Para marcar los ejercicios de hoy como hechos y anotar el peso (panel del cliente). */
+export const REGISTRO_VACIO: RegistroHoy = { estado: "pendiente", seriesHechas: null, peso: null, reps: null };
+
+/** Para llevar el estado de cada ejercicio de hoy y anotar el peso (panel del cliente). */
 export type ProgresoDia = {
   registros: Record<string, RegistroHoy>;
   /** Último peso usado en cada ejercicio (por nombre normalizado), para mostrarlo como referencia */
@@ -47,7 +50,10 @@ export default function VistaRutinaDia({
         const expandido = interactivo && abierto === i;
         const clave = claveEjercicio(e.nombre);
         const registro = progreso?.registros[clave];
-        const hecho = Boolean(registro?.hecho);
+        const estado = registro?.estado ?? "pendiente";
+        const hecho = estado === "terminado";
+        const aMedias = estado === "en_curso" || estado === "pausado";
+        const cambiar = (cambios: Partial<RegistroHoy>) => progreso?.onCambio(e.nombre, { ...REGISTRO_VACIO, ...registro, ...cambios });
         const detalle =
           [
             e.series && e.repeticiones ? `${e.series} × ${e.repeticiones}` : e.series ? `${e.series} series` : e.repeticiones,
@@ -85,6 +91,12 @@ export default function VistaRutinaDia({
                 )}
               </p>
               {e.notas && <p className="mt-1 text-xs italic text-neutral-500">{e.notas}</p>}
+              {progreso && estado !== "pendiente" && (
+                <p className={cx("mt-1 text-xs font-semibold", hecho ? "text-emerald-400" : estado === "en_curso" ? "text-sky-400" : "text-amber-400")}>
+                  {hecho ? "Terminado" : estado === "en_curso" ? "En curso" : "Pausado, quedó a medias"}
+                  {!hecho && registro?.seriesHechas ? ` · ${registro.seriesHechas}${e.series ? `/${e.series}` : ""} series` : ""}
+                </p>
+              )}
               {registro && (registro.peso != null || registro.reps != null) && (
                 <p className="mt-1 text-xs font-medium text-emerald-400">
                   Hoy: {[registro.peso != null && `${registro.peso} kg`, registro.reps != null && `${registro.reps} reps`].filter(Boolean).join(" · ")}
@@ -105,7 +117,13 @@ export default function VistaRutinaDia({
             key={i}
             className={cx(
               "animate-aparecer overflow-hidden rounded-xl border transition-colors",
-              hecho ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-white/5 bg-white/[0.03]"
+              hecho
+                ? "border-emerald-500/30 bg-emerald-500/[0.06]"
+                : estado === "en_curso"
+                ? "border-sky-500/40 bg-sky-500/[0.06]"
+                : estado === "pausado"
+                ? "border-amber-500/30 bg-amber-500/[0.05]"
+                : "border-white/5 bg-white/[0.03]"
             )}
             style={{ animationDelay: `${120 + i * 70}ms` }}
           >
@@ -113,15 +131,19 @@ export default function VistaRutinaDia({
               {progreso && (
                 <button
                   type="button"
-                  onClick={() => progreso.onCambio(e.nombre, { hecho: !hecho, peso: registro?.peso ?? null, reps: registro?.reps ?? null })}
+                  onClick={() => cambiar({ estado: hecho ? "pendiente" : "terminado" })}
                   aria-pressed={hecho}
-                  title={hecho ? "Desmarcar" : "Marcar como hecho"}
+                  title={hecho ? "Volver a pendiente" : "Dar por terminado"}
                   className="flex shrink-0 items-center pl-3"
                 >
                   <span
                     className={cx(
                       "flex h-7 w-7 items-center justify-center rounded-full ring-2 transition",
-                      hecho ? "bg-emerald-500 text-neutral-950 ring-emerald-500" : "text-transparent ring-white/20 hover:ring-emerald-400/60"
+                      hecho
+                        ? "bg-emerald-500 text-neutral-950 ring-emerald-500"
+                        : aMedias
+                        ? cx("text-transparent", estado === "en_curso" ? "ring-sky-400" : "ring-amber-400", "hover:ring-emerald-400/60")
+                        : "text-transparent ring-white/20 hover:ring-emerald-400/60"
                     )}
                   >
                     <Check size={16} strokeWidth={3} />
@@ -142,6 +164,15 @@ export default function VistaRutinaDia({
               )}
             </div>
 
+            {progreso && (
+              <AccionesEjercicio
+                estado={estado}
+                series={e.series}
+                seriesHechas={registro?.seriesHechas ?? 0}
+                onCambio={cambiar}
+              />
+            )}
+
             {expandido && (
               <div className="space-y-3 border-t border-white/5 p-3">
                 {progreso && (
@@ -149,7 +180,7 @@ export default function VistaRutinaDia({
                     key={`${registro?.peso}-${registro?.reps}`}
                     registro={registro}
                     sugerido={progreso.ultimoPeso[clave]}
-                    onGuardar={(peso, reps) => progreso.onCambio(e.nombre, { hecho: true, peso, reps })}
+                    onGuardar={(peso, reps) => cambiar({ peso, reps, estado: estado === "pendiente" ? "en_curso" : estado })}
                   />
                 )}
                 {e.media?.imagen && (
@@ -220,12 +251,95 @@ function RegistrarPeso({
         </label>
         <button
           type="submit"
-          disabled={!cambio && Boolean(registro?.hecho)}
+          disabled={!cambio}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
         >
-          <Check size={14} /> {registro?.hecho && !cambio ? "Guardado" : "Guardar y marcar hecho"}
+          <Check size={14} /> {registro && !cambio && (registro.peso != null || registro.reps != null) ? "Guardado" : "Guardar"}
         </button>
       </div>
     </form>
+  );
+}
+
+/** Botones para llevar el ejercicio: empezar, contar series, pausar, terminar o volver a pendiente. */
+function AccionesEjercicio({
+  estado,
+  series,
+  seriesHechas,
+  onCambio,
+}: {
+  estado: EstadoEjercicio;
+  series: number | null;
+  seriesHechas: number;
+  onCambio: (cambios: Partial<RegistroHoy>) => void;
+}) {
+  const boton = "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition";
+  const total = series && series > 0 ? Math.min(series, 12) : 0;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-white/5 px-3 py-2.5">
+      {(estado === "en_curso" || estado === "pausado") && (
+        <div className="mr-auto flex items-center gap-1" aria-label="Series hechas">
+          {total ? (
+            Array.from({ length: total }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                title={`Serie ${i + 1}`}
+                onClick={() => onCambio({ seriesHechas: seriesHechas === i + 1 ? i : i + 1, estado: "en_curso" })}
+                className={cx(
+                  "flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold ring-1 transition",
+                  i < seriesHechas ? "bg-sky-500 text-neutral-950 ring-sky-500" : "text-neutral-400 ring-white/15 hover:ring-sky-400/60"
+                )}
+              >
+                {i + 1}
+              </button>
+            ))
+          ) : (
+            <button
+              type="button"
+              onClick={() => onCambio({ seriesHechas: seriesHechas + 1, estado: "en_curso" })}
+              className={cx(boton, "bg-white/5 text-neutral-200 ring-1 ring-white/10 hover:bg-white/10")}
+            >
+              + Serie ({seriesHechas})
+            </button>
+          )}
+        </div>
+      )}
+      {estado === "pendiente" && (
+        <button type="button" onClick={() => onCambio({ estado: "en_curso" })} className={cx(boton, "mr-auto bg-sky-600 text-white hover:bg-sky-500")}>
+          <Play size={13} /> Empezar
+        </button>
+      )}
+      {estado === "en_curso" && (
+        <button type="button" onClick={() => onCambio({ estado: "pausado" })} className={cx(boton, "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25")}>
+          <Pause size={13} /> Pausar
+        </button>
+      )}
+      {estado === "pausado" && (
+        <button type="button" onClick={() => onCambio({ estado: "en_curso" })} className={cx(boton, "bg-sky-600 text-white hover:bg-sky-500")}>
+          <Play size={13} /> Seguir
+        </button>
+      )}
+      {estado !== "terminado" && (
+        <button
+          type="button"
+          onClick={() => onCambio({ estado: "terminado", seriesHechas: total ? total : seriesHechas || null })}
+          className={cx(boton, "bg-emerald-600 text-white hover:bg-emerald-500")}
+        >
+          <Check size={13} /> Terminar
+        </button>
+      )}
+      {estado !== "pendiente" && (
+        <button
+          type="button"
+          onClick={() => onCambio({ estado: "pendiente", seriesHechas: null })}
+          title="Volver a pendiente"
+          className={cx(boton, estado === "terminado" && "ml-auto", "text-neutral-400 hover:bg-white/5 hover:text-white")}
+        >
+          <RotateCcw size={13} /> Pendiente
+        </button>
+      )}
+    </div>
   );
 }

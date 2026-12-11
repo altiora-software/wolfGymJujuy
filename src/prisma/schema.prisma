@@ -150,7 +150,12 @@ model RegistroEjercicio {
   fecha     DateTime
   clave     String
   nombre    String
+  // true solo cuando estado = "terminado" (se mantiene para las cuentas de progreso)
   hecho     Boolean  @default(true)
+  // "pendiente", "en_curso", "pausado" (quedó a medias) o "terminado"
+  estado    String   @default("terminado")
+  // Series completadas (para ver cuánto le falta si quedó a medias)
+  seriesHechas Int?
   peso      Float?
   reps      Int?
   createdAt DateTime @default(now())

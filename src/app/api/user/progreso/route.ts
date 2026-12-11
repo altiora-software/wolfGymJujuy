@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
-import { registrarHoy, resumenProgreso } from "@/lib/progreso";
+import { ESTADOS, registrarHoy, resumenProgreso } from "@/lib/progreso";
 
 export const runtime = "nodejs";
 
@@ -19,7 +19,8 @@ const numero = (max: number) =>
 
 const esquema = z.object({
   nombre: z.string().trim().min(1).max(80),
-  hecho: z.boolean(),
+  estado: z.enum(ESTADOS),
+  seriesHechas: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(100).nullable().optional()),
   peso: numero(1000),
   reps: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(1000).nullable().optional()),
 });
