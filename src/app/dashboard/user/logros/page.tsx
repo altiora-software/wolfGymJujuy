@@ -21,10 +21,10 @@ export default function MisLogros() {
       <PageHeader titulo="Mis logros" descripcion="Cada día que venís suma. Subí de nivel, cuidá tu racha y desbloqueá medallas." />
       <FestejoLogros nuevos={nuevos} onCerrar={cerrar} />
 
-      <section className="animate-aparecer relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-neutral-900 via-neutral-900 to-red-950/60 p-6">
+      <section className="animate-aparecer relative mb-4 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-neutral-900 via-neutral-900 to-red-950/60 p-4 sm:mb-6 sm:p-6">
         <div className="animate-brillo pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-red-600/20 blur-3xl" />
-        <div className="relative grid gap-6 lg:grid-cols-2 lg:items-center">
-          <div>
+        <div className="relative grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-400">Tu nivel</p>
             <div className="mt-3">
               <BarraNivel m={m} />
@@ -43,7 +43,7 @@ export default function MisLogros() {
               ))}
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">Últimas 18 semanas</p>
             <div className="mt-3">
               <MapaCalor m={m} />
@@ -53,17 +53,19 @@ export default function MisLogros() {
         </div>
       </section>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
         <StatCard etiqueta="Racha" valor={m.racha} detalle={`Mejor: ${m.mejorRacha} ${m.mejorRacha === 1 ? "semana" : "semanas"}`} icono={Flame} tono="rojo" />
         <StatCard etiqueta="Días entrenados" valor={m.diasEntrenados} detalle={`${m.diasEsteMes} este mes`} icono={CalendarCheck} tono="verde" />
-        <StatCard etiqueta="Semanas perfectas" valor={m.semanasPerfectas} detalle={`Meta: ${m.metaSemanal} días por semana`} icono={Target} tono="amarillo" />
+        <StatCard etiqueta="Semanas perfectas" valor={m.semanasPerfectas} detalle={`Meta: ${m.metaSemanal} días`} icono={Target} tono="amarillo" />
         <StatCard etiqueta="Ejercicios" valor={m.ejerciciosTerminados} detalle="Terminados en total" icono={Dumbbell} tono="azul" />
-        <StatCard etiqueta="Récords" valor={m.records} detalle="Veces que superaste tu peso" icono={TrendingUp} tono="gris" />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard etiqueta="Récords" valor={m.records} detalle="Veces que superaste tu peso" icono={TrendingUp} tono="gris" />
+        </div>
       </div>
 
       {m.proximos.length > 0 && (
-        <Card titulo="Estás cerca de..." className="mb-6">
-          <div className="grid gap-3 md:grid-cols-3">
+        <Card titulo="Estás cerca de..." className="mb-4 sm:mb-6">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {m.proximos.map((l) => (
               <div key={l.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] p-3 ring-1 ring-white/5">
                 <Medalla logro={l} />
@@ -83,14 +85,14 @@ export default function MisLogros() {
         </Card>
       )}
 
-      <Card titulo={`Medallas · ${m.conseguidos} de ${m.logros.length}`} className="mb-6">
+      <Card titulo={`Medallas · ${m.conseguidos} de ${m.logros.length}`} className="mb-4 sm:mb-6">
         <div className="space-y-6">
           {grupos.map((g) => {
             const delGrupo = m.logros.filter((l) => l.grupo === g);
             return (
               <div key={g}>
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-neutral-500">{NOMBRE_GRUPO[g]}</p>
-                <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-7">
+                <div className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-4 sm:gap-4 md:grid-cols-6 xl:grid-cols-7">
                   {delGrupo.map((l) => (
                     <div key={l.id} className="flex flex-col items-center text-center" title={l.descripcion}>
                       <Medalla logro={l} />
@@ -108,7 +110,7 @@ export default function MisLogros() {
       </Card>
 
       <Card titulo="Cómo sumar puntos">
-        <ul className="grid gap-2 text-sm text-neutral-300 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 text-sm text-neutral-300 sm:grid-cols-2">
           <li>🔥 Cada día que venís al gym: <b className="text-white">+{PUNTOS.dia}</b></li>
           <li>💪 Cada ejercicio que terminás: <b className="text-white">+{PUNTOS.ejercicio}</b></li>
           <li>📈 Cada récord de peso: <b className="text-white">+{PUNTOS.record}</b></li>

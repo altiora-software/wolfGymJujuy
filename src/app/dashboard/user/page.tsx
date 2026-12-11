@@ -83,19 +83,20 @@ export default function PanelCliente() {
       {cuota.estado !== "al_dia" && (
         <div
           className={cx(
-            "mb-6 flex items-center gap-3 rounded-2xl border p-4 text-sm",
+            "mb-4 flex flex-wrap items-center gap-3 rounded-2xl border p-4 text-sm sm:mb-6",
             cuota.estado === "por_vencer" ? "border-amber-500/30 bg-amber-500/10 text-amber-200" : "border-red-500/30 bg-red-500/10 text-red-200"
           )}
         >
           <CalendarClock size={20} className="shrink-0" />
-          <span className="flex-1">{textoVencimiento(cuota.diasRestantes)} Podés renovarla en recepción o por transferencia.</span>
+          <span className="min-w-[12rem] flex-1">{textoVencimiento(cuota.diasRestantes)} Podés renovarla en recepción o por transferencia.</span>
           <Link href="/dashboard/user/pagar" className="shrink-0 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20">
             Pagar ahora
           </Link>
         </div>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-3 sm:gap-4">
+        <div className="col-span-2 sm:col-span-1">
         <StatCard
           etiqueta="Mi cuota"
           valor={<BadgeCuota estado={cuota.estado} diasRestantes={cuota.diasRestantes} />}
@@ -103,25 +104,26 @@ export default function PanelCliente() {
           icono={CalendarClock}
           tono={cuota.estado === "al_dia" ? "verde" : cuota.estado === "por_vencer" ? "amarillo" : "rojo"}
         />
+        </div>
         <Link href="/dashboard/user/progreso" className="block transition hover:-translate-y-0.5">
           <StatCard
             etiqueta="Este mes"
             valor={`${motivacion.data?.diasEsteMes ?? ingresosMes} ${(motivacion.data?.diasEsteMes ?? ingresosMes) === 1 ? "día" : "días"}`}
-            detalle={motivacion.data ? `${motivacion.data.ejerciciosTerminados} ejercicios terminados en total · ver progreso` : "Ver mi progreso"}
+            detalle={motivacion.data ? `${motivacion.data.ejerciciosTerminados} ejercicios terminados` : "Ver mi progreso"}
             icono={Flame}
             tono="rojo"
           />
         </Link>
         <StatCard
           etiqueta="Último ingreso"
-          valor={<span className="text-xl">{user.asistencias[0] ? formatoFecha(user.asistencias[0].fecha) : "—"}</span>}
+          valor={<span className="text-lg sm:text-xl">{user.asistencias[0] ? formatoFecha(user.asistencias[0].fecha) : "—"}</span>}
           detalle={user.entrenador ? `Entrenador: ${user.entrenador.name}` : undefined}
           icono={CalendarCheck}
           tono="azul"
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         <Card
           className="lg:col-span-2"
           titulo={rutina ? rutina.nombre : "Mi rutina"}
@@ -262,12 +264,12 @@ function ProgresoHoy({ hechos, aMedias, total }: { hechos: number; aMedias: numb
     {festejo && <Confeti />}
     <div className={cx("mb-4 rounded-xl border p-3", completo ? "border-emerald-500/30 bg-emerald-500/10" : "border-white/5 bg-white/[0.03]")}>
       <div className="mb-2 flex items-center justify-between gap-2 text-sm">
-        <span className={cx("flex items-center gap-2 font-semibold", completo ? "text-emerald-300" : "text-white")}>
+        <span className={cx("flex min-w-0 items-center gap-2 font-semibold", completo ? "text-emerald-300" : "text-white")}>
           {completo ? <PartyPopper size={16} /> : <TrendingUp size={16} className="text-red-400" />}
           {completo ? "¡Entrenamiento completo!" : hechos || aMedias ? "Vas muy bien, seguí así" : "Entrenamiento de hoy"}
         </span>
-        <span className="tabular-nums text-neutral-400">
-          {hechos} de {total} terminados
+        <span className="shrink-0 text-xs tabular-nums text-neutral-400 sm:text-sm">
+          {hechos}/{total} <span className="hidden sm:inline">terminados</span>
         </span>
       </div>
       <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">

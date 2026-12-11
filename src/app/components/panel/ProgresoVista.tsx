@@ -46,8 +46,8 @@ export default function ProgresoVista({ datos, propio = true }: { datos: DatosPr
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-white/5 bg-neutral-900/80 p-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className="col-span-2 rounded-2xl border border-white/5 bg-neutral-900/80 p-4 sm:p-5 xl:col-span-1">
           <p className="text-xs font-medium uppercase tracking-wider text-neutral-400">Esta semana</p>
           <p className="mt-2 text-3xl font-bold text-white">
             {datos.estaSemana}
@@ -62,7 +62,9 @@ export default function ProgresoVista({ datos, propio = true }: { datos: DatosPr
         </div>
         <StatCard etiqueta="Racha" valor={datos.racha} detalle={datos.racha === 1 ? "Semana entrenando" : "Semanas seguidas entrenando"} icono={Flame} tono="rojo" />
         <StatCard etiqueta="Días entrenados" valor={diasMes} detalle={`En ${MESES[Number(mesActual.slice(5)) - 1].toLowerCase()}`} icono={CalendarCheck} tono="verde" />
-        <StatCard etiqueta="Ejercicios completados" valor={datos.ejerciciosHechos} detalle="Desde que empezaste a registrar" icono={Trophy} tono="amarillo" />
+        <div className="col-span-2 xl:col-span-1">
+          <StatCard etiqueta="Ejercicios completados" valor={datos.ejerciciosHechos} detalle="Desde que empezaste a registrar" icono={Trophy} tono="amarillo" />
+        </div>
       </div>
 
       <CalendarioMes dias={datos.dias} hoyIso={datos.hoyIso} desde={datos.desde} />

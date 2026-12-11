@@ -180,22 +180,22 @@ export function TarjetaRacha({ m, nombre }: { m: Motivacion; nombre: string }) {
   const ultimos = m.logros.filter((l) => l.conseguido).slice(-4).reverse();
 
   return (
-    <section className="animate-aparecer relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-neutral-900 via-neutral-900 to-red-950/60 p-5 shadow-2xl shadow-black/40 sm:p-6">
+    <section className="animate-aparecer relative mb-4 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-neutral-900 via-neutral-900 to-red-950/60 p-4 shadow-2xl shadow-black/40 sm:mb-6 sm:p-6">
       <div className="animate-brillo pointer-events-none absolute -top-24 left-1/4 h-64 w-64 rounded-full bg-red-600/20 blur-3xl" />
-      <div className="relative grid gap-6 lg:grid-cols-[auto_1fr_1fr] lg:items-center">
+      <div className="relative grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 2xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] 2xl:items-center">
         {/* Racha */}
-        <div className="flex items-center gap-4">
-          <div className={cx("relative flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl", m.racha ? "bg-gradient-to-br from-orange-500 to-red-600 shadow-lg shadow-red-600/40" : "bg-white/5 ring-1 ring-white/10", enRiesgo && "animate-latido")}>
-            <Flame size={56} className={cx(m.racha ? "text-amber-100" : "text-neutral-600", m.rachaASalvo && "animate-flotar")} fill={m.racha ? "currentColor" : "none"} strokeWidth={1.5} />
+        <div className="flex min-w-0 items-center gap-4">
+          <div className={cx("relative flex h-20 w-20 shrink-0 sm:h-24 sm:w-24 items-center justify-center rounded-3xl", m.racha ? "bg-gradient-to-br from-orange-500 to-red-600 shadow-lg shadow-red-600/40" : "bg-white/5 ring-1 ring-white/10", enRiesgo && "animate-latido")}>
+            <Flame size={48} className={cx(m.racha ? "text-amber-100" : "text-neutral-600", m.rachaASalvo && "animate-flotar")} fill={m.racha ? "currentColor" : "none"} strokeWidth={1.5} />
             {m.racha > 0 && (
               <span className="absolute -bottom-2 -right-2 flex h-9 min-w-9 items-center justify-center rounded-full bg-white px-2 text-lg font-black tabular-nums text-red-600 shadow-lg">
                 {m.racha}
               </span>
             )}
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-400">Racha</p>
-            <p className="whitespace-nowrap text-3xl font-black leading-tight text-white">
+            <p className="text-[28px] font-black leading-tight text-white sm:text-3xl">
               {m.racha} {m.racha === 1 ? "semana" : "semanas"}
             </p>
             <p className="text-xs text-neutral-400">Mejor racha: {m.mejorRacha} · {m.diasEntrenados} días entrenados</p>
@@ -207,12 +207,12 @@ export function TarjetaRacha({ m, nombre }: { m: Motivacion; nombre: string }) {
           <AnilloSemana hechos={m.diasEstaSemana} meta={m.metaSemanal} tamano={96} />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">Esta semana</p>
-            <div className="mt-2 flex gap-1 sm:gap-1.5">
+            <div className="mt-2 flex gap-1 2xl:gap-1.5">
               {m.semana.map((hecho, i) => (
                 <div key={i} className="flex flex-col items-center gap-1">
                   <span
                     className={cx(
-                      "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold transition sm:h-7 sm:w-7 sm:text-[11px]",
+                      "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold transition 2xl:h-7 2xl:w-7 2xl:text-[11px]",
                       hecho ? "animate-pop bg-gradient-to-br from-orange-500 to-red-600 text-white shadow shadow-red-600/40" : i === m.hoySemana ? "text-white ring-2 ring-red-500/70" : i > m.hoySemana ? "bg-white/[0.03] text-neutral-600" : "bg-white/5 text-neutral-500"
                     )}
                     style={hecho ? { animationDelay: `${i * 60}ms` } : undefined}
@@ -227,7 +227,7 @@ export function TarjetaRacha({ m, nombre }: { m: Motivacion; nombre: string }) {
         </div>
 
         {/* Nivel y próximo logro */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 sm:col-span-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-5 sm:space-y-0 2xl:col-span-1 2xl:block 2xl:space-y-4">
           <BarraNivel m={m} compacta />
           {proximo && (
             <Link href="/dashboard/user/logros" className="group flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3 ring-1 ring-white/5 transition hover:bg-white/[0.07]">
@@ -247,7 +247,7 @@ export function TarjetaRacha({ m, nombre }: { m: Motivacion; nombre: string }) {
         </div>
       </div>
 
-      <div className="relative mt-5 flex flex-col gap-3 border-t border-white/5 pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative mt-4 flex flex-col gap-3 border-t border-white/5 pt-4 sm:mt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-sm italic text-neutral-300">
           <Sparkles size={15} className="shrink-0 text-amber-400" /> “{m.frase}”
         </p>
@@ -266,34 +266,29 @@ export function TarjetaRacha({ m, nombre }: { m: Motivacion; nombre: string }) {
   );
 }
 
-/** Mapa de calor de las últimas semanas (como el de GitHub). */
+/** Mapa de calor de las últimas semanas (como el de GitHub). Se estira al ancho disponible. */
 export function MapaCalor({ m }: { m: Motivacion }) {
   return (
-    <div className="overflow-x-auto">
-      <div className="inline-flex gap-1">
-        <div className="mr-1 flex flex-col gap-1 pt-0">
-          {DIAS_CORTOS.map((d, i) => (
-            <span key={i} className="flex h-4 items-center text-[9px] text-neutral-600 sm:h-5">
-              {i % 2 === 0 ? d : ""}
-            </span>
-          ))}
-        </div>
-        {m.calor.map((semana, i) => (
-          <div key={i} className="flex flex-col gap-1">
-            {semana.map((d) => (
+    <div className="grid gap-[3px] sm:gap-1" style={{ gridTemplateColumns: `auto repeat(${m.calor.length}, minmax(0, 1fr))` }}>
+      {DIAS_CORTOS.map((d, fila) => (
+        <div key={fila} className="contents">
+          <span className="flex items-center pr-1 text-[9px] leading-none text-neutral-600">{fila % 2 === 0 ? d : ""}</span>
+          {m.calor.map((semana) => {
+            const dia = semana[fila];
+            return (
               <span
-                key={d.iso}
-                title={d.iso.split("-").reverse().join("/")}
+                key={dia.iso}
+                title={dia.iso.split("-").reverse().join("/")}
                 className={cx(
-                  "h-4 w-4 rounded-[4px] sm:h-5 sm:w-5",
-                  d.futuro ? "bg-transparent ring-1 ring-white/[0.03]" : d.entreno ? "bg-gradient-to-br from-orange-500 to-red-600 shadow-sm shadow-red-600/30" : "bg-white/[0.05]",
-                  d.iso === m.hoyIso && "ring-2 ring-white/60"
+                  "aspect-square max-h-6 rounded-[3px] sm:rounded-[4px]",
+                  dia.futuro ? "ring-1 ring-inset ring-white/[0.04]" : dia.entreno ? "bg-gradient-to-br from-orange-500 to-red-600" : "bg-white/[0.06]",
+                  dia.iso === m.hoyIso && "ring-2 ring-white/70"
                 )}
               />
-            ))}
-          </div>
-        ))}
-      </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
