@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, LibraryBig, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, LibraryBig, Plus, Search, Trash2, Users } from "lucide-react";
 import { Boton, Campo, Card, Cargando, MensajeError, Modal, PageHeader, Vacio, claseInput, cx } from "./ui";
 import { enviar, useApi } from "./useApi";
 import { MiniaturaEjercicio, iconoGrupo } from "./MediaEjercicio";
@@ -60,6 +60,8 @@ export default function EditorRutina({
   const catalogo = useMemo(() => datosCatalogo?.ejercicios ?? [], [datosCatalogo]);
   const porClave = useMemo(() => new Map(catalogo.map((e) => [claveEjercicio(e.nombre), e])), [catalogo]);
   const [eligiendo, setEligiendo] = useState(false);
+  const [tambienA, setTambienA] = useState<string[]>([]);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const [nombre, setNombre] = useState("");
   const [objetivo, setObjetivo] = useState("");
@@ -129,8 +131,10 @@ export default function EditorRutina({
   const guardar = async () => {
     setGuardando(true);
     setErrorForm(null);
+    setAviso(null);
     try {
-      await enviar(endpoint, "PUT", {
+      const res = await enviar<{ asignadaA?: number }>(endpoint, "PUT", {
+        tambienA: propia ? undefined : tambienA,
         nombre,
         objetivo,
         dias: ordenar(dias).map((d) => ({
@@ -140,6 +144,10 @@ export default function EditorRutina({
         })),
       });
       setGuardado(true);
+      if (res.asignadaA) {
+        setAviso(`Rutina guardada y asignada también a ${res.asignadaA} ${res.asignadaA === 1 ? "cliente" : "clientes"}.`);
+        setTambienA([]);
+      }
       await recargar();
     } catch (e) {
       setErrorForm((e as Error).message);
@@ -360,10 +368,13 @@ export default function EditorRutina({
           </Card>
         )}
 
+        {!propia && <AsignarOtros excluir={data.cliente.id} elegidos={tambienA} onCambio={setTambienA} />}
+
         <MensajeError>{errorForm}</MensajeError>
+        {aviso && <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{aviso}</p>}
         <div className="flex justify-end">
           <Boton onClick={guardar} cargando={guardando} disabled={!dias.length}>
-            <Check size={16} /> {guardado ? "Guardada" : "Guardar rutina"}
+            <Check size={16} /> {guardado ? "Guardada" : tambienA.length ? `Guardar y asignar a ${tambienA.length + 1}` : "Guardar rutina"}
           </Boton>
         </div>
       </div>
@@ -464,5 +475,76 @@ function SelectorCatalogo({
         </Boton>
       </div>
     </Modal>
+  );
+}
+
+/** Elegir otros clientes para darles la misma rutina al guardar. */
+function AsignarOtros({ excluir, elegidos, onCambio }: { excluir: string; elegidos: string[]; onCambio: (ids: string[]) => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const { data } = useApi<{ clientes: { id: string; name: string; dni: string | null; rutina: { nombre: string } | null }[] }>(
+    abierto ? "/api/trainer/clientes" : null
+  );
+  const q = claveEjercicio(busqueda);
+  const lista = (data?.clientes ?? []).filter((c) => c.id !== excluir && (!q || claveEjercicio(c.name).includes(q) || (c.dni ?? "").includes(q)));
+  const alternar = (id: string) => onCambio(elegidos.includes(id) ? elegidos.filter((x) => x !== id) : [...elegidos, id]);
+
+  return (
+    <Card
+      titulo="Asignar también a otros clientes"
+      accion={
+        <Boton tamano="sm" variante="secundario" onClick={() => setAbierto((a) => !a)}>
+          <Users size={14} /> {abierto ? "Ocultar" : elegidos.length ? `${elegidos.length} elegidos` : "Elegir clientes"}
+        </Boton>
+      }
+    >
+      {!abierto ? (
+        <p className="text-sm text-neutral-500">
+          {elegidos.length
+            ? `Al guardar, esta rutina reemplaza la de ${elegidos.length} ${elegidos.length === 1 ? "cliente más" : "clientes más"}.`
+            : "Si querés darle esta misma rutina a otros clientes, elegilos acá y se les asigna al guardar."}
+        </p>
+      ) : !data ? (
+        <Cargando />
+      ) : (
+        <>
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row">
+            <div className="relative flex-1">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={cx(claseInput, "pl-9")} placeholder="Buscar por nombre o DNI" />
+            </div>
+            {elegidos.length > 0 && (
+              <Boton tamano="sm" variante="fantasma" onClick={() => onCambio([])}>
+                Quitar todos
+              </Boton>
+            )}
+          </div>
+          <div className="grid max-h-72 gap-1.5 overflow-y-auto sm:grid-cols-2">
+            {lista.map((c) => {
+              const si = elegidos.includes(c.id);
+              return (
+                <label
+                  key={c.id}
+                  className={cx(
+                    "flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm transition",
+                    si ? "border-red-500/40 bg-red-600/10" : "border-white/5 hover:bg-white/[0.04]"
+                  )}
+                >
+                  <input type="checkbox" checked={si} onChange={() => alternar(c.id)} className="h-4 w-4 accent-red-600" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-white">{c.name}</span>
+                    <span className="block truncate text-xs text-neutral-500">
+                      DNI {c.dni ?? "—"} · {c.rutina ? `tiene “${c.rutina.nombre}”` : "sin rutina"}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+            {lista.length === 0 && <p className="text-sm text-neutral-500">No hay otros clientes con ese nombre.</p>}
+          </div>
+          <p className="mt-3 text-xs text-neutral-500">La rutina anterior de cada uno queda en su historial.</p>
+        </>
+      )}
+    </Card>
   );
 }
