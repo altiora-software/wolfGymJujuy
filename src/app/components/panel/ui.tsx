@@ -12,7 +12,7 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 export function PageHeader({ titulo, descripcion, acciones }: { titulo: string; descripcion?: string; acciones?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{titulo}</h1>
         {descripcion && <p className="mt-1 text-sm text-neutral-400">{descripcion}</p>}
@@ -24,7 +24,7 @@ export function PageHeader({ titulo, descripcion, acciones }: { titulo: string; 
 
 export function Card({ children, className, titulo, accion }: { children: ReactNode; className?: string; titulo?: string; accion?: ReactNode }) {
   return (
-    <section className={cx("rounded-2xl border border-white/5 bg-neutral-900/80 p-5 shadow-lg shadow-black/20", className)}>
+    <section className={cx("min-w-0 rounded-2xl border border-white/5 bg-neutral-900/80 p-4 shadow-lg shadow-black/20 sm:p-5", className)}>
       {(titulo || accion) && (
         <div className="mb-4 flex items-center justify-between gap-2">
           {titulo && <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">{titulo}</h2>}
@@ -59,15 +59,15 @@ export function StatCard({
   tono?: Tono;
 }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-neutral-900/80 p-5">
-      <div className="flex items-start justify-between">
-        <p className="text-sm text-neutral-400">{etiqueta}</p>
-        <span className={cx("rounded-xl p-2 ring-1", TONOS[tono])}>
-          <Icono size={18} />
+    <div className="h-full min-w-0 rounded-2xl border border-white/5 bg-neutral-900/80 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-xs text-neutral-400 sm:text-sm">{etiqueta}</p>
+        <span className={cx("shrink-0 rounded-xl p-1.5 ring-1 sm:p-2", TONOS[tono])}>
+          <Icono size={16} className="sm:h-[18px] sm:w-[18px]" />
         </span>
       </div>
-      <p className="mt-3 text-3xl font-bold tabular-nums text-white">{valor}</p>
-      {detalle && <p className="mt-1 text-xs text-neutral-500">{detalle}</p>}
+      <p className="mt-2 text-2xl font-bold tabular-nums text-white sm:mt-3 sm:text-3xl">{valor}</p>
+      {detalle && <p className="mt-1 text-[11px] leading-snug text-neutral-500 sm:text-xs">{detalle}</p>}
     </div>
   );
 }
@@ -154,10 +154,13 @@ export function Modal({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" />
         <Dialog.Content
           className={cx(
-            "fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[92%] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-neutral-900 p-6 text-white shadow-2xl",
+            // Celular: hoja que sube desde abajo. Tablet y escritorio: ventana centrada.
+            "fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full animate-aparecer overflow-y-auto rounded-t-3xl border border-white/10 bg-neutral-900 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-white shadow-2xl",
+            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[92%] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-none sm:rounded-2xl sm:p-6",
             ancho
           )}
         >
+          <span aria-hidden className="mx-auto -mt-1 mb-4 block h-1 w-10 rounded-full bg-white/20 sm:hidden" />
           <Dialog.Title className="pr-8 text-lg font-bold">{titulo}</Dialog.Title>
           {descripcion ? (
             <Dialog.Description className="mt-1 text-sm text-neutral-400">{descripcion}</Dialog.Description>
