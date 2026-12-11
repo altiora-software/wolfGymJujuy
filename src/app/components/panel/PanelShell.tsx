@@ -5,9 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { LogOut, Menu, X, type LucideIcon } from "lucide-react";
+import { KeyRound, LogOut, Menu, X, type LucideIcon } from "lucide-react";
 import { cx } from "./ui";
 import { cerrarSesion, useApi } from "./useApi";
+import CambiarContrasena from "./CambiarContrasena";
 
 export type ItemNav = {
   href: string;
@@ -33,6 +34,7 @@ export default function PanelShell({
 }) {
   const pathname = usePathname();
   const [abierto, setAbierto] = useState(false);
+  const [cambiandoClave, setCambiandoClave] = useState(false);
   const { data } = useApi<Sesion>("/api/auth/sesion");
   const sesion = data?.sesion;
 
@@ -72,6 +74,15 @@ export default function PanelShell({
           </div>
         </div>
       )}
+      <button
+        onClick={() => {
+          setAbierto(false);
+          setCambiandoClave(true);
+        }}
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-neutral-400 transition hover:bg-white/5 hover:text-white"
+      >
+        <KeyRound size={18} /> Cambiar contraseña
+      </button>
       <button
         onClick={() => cerrarSesion()}
         className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-neutral-400 transition hover:bg-red-500/10 hover:text-red-400"
@@ -127,6 +138,8 @@ export default function PanelShell({
           </aside>
         </div>
       )}
+
+      {cambiandoClave && <CambiarContrasena modo="propia" onCerrar={() => setCambiandoClave(false)} />}
 
       <main className="lg:pl-64">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10">{children}</div>

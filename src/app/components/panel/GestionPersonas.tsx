@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, CreditCard, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
+import { ClipboardList, CreditCard, KeyRound, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import {
   Badge,
   BadgeCuota,
@@ -19,6 +19,7 @@ import {
   Vacio,
 } from "./ui";
 import { enviar, useApi } from "./useApi";
+import CambiarContrasena from "./CambiarContrasena";
 import {
   estadoCuota,
   fechaAInput,
@@ -89,6 +90,7 @@ export default function GestionPersonas({ rol }: { rol: Rol }) {
   const [pagando, setPagando] = useState<Persona | null>(null);
   const [historial, setHistorial] = useState<Persona | null>(null);
   const [borrando, setBorrando] = useState<Persona | null>(null);
+  const [clave, setClave] = useState<Persona | null>(null);
   const [cambiando, setCambiando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -237,6 +239,9 @@ export default function GestionPersonas({ rol }: { rol: Rol }) {
                   >
                     <Power size={14} className={p.activo ? "text-emerald-400" : "text-red-400"} />
                   </Boton>
+                  <Boton tamano="sm" variante="fantasma" title="Cambiar contraseña" onClick={() => setClave(p)}>
+                    <KeyRound size={14} />
+                  </Boton>
                   <Boton tamano="sm" variante="fantasma" title="Editar" onClick={() => setEditando(p)}>
                     <Pencil size={14} />
                   </Boton>
@@ -276,6 +281,7 @@ export default function GestionPersonas({ rol }: { rol: Rol }) {
           onCambio={recargar}
         />
       )}
+      {clave && <CambiarContrasena modo="admin" persona={clave} onCerrar={() => setClave(null)} />}
       {borrando && (
         <ConfirmarBorrado
           persona={borrando}
