@@ -8,7 +8,7 @@
 // También se puede definir PRUEBA_DNI, PRUEBA_DNI_ENTRENADOR y PRUEBA_URL en el .env.
 // Necesita DATABASE_URL (crea un admin temporal) y la app levantada (npm run dev).
 // Todo lo que crea se llama "[PRUEBA] ..." y se borra al final, salvo con --dejar.
-import "dotenv/config";
+import "./env";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";

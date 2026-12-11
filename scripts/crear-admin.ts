@@ -1,7 +1,7 @@
 // Crea (o actualiza) un administrador que entra con email y contraseña.
 // Uso: npm run crear-admin -- "Nombre Apellido" email@dominio.com contraseña
-// Necesita DATABASE_URL en el entorno (o en el archivo .env).
-import "dotenv/config";
+// Necesita DATABASE_URL en el entorno (o en .env / .env.local).
+import "./env";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -12,6 +12,7 @@ async function main() {
     console.error('Uso: npm run crear-admin -- "Nombre Apellido" email@dominio.com contraseña');
     process.exit(1);
   }
+  if (!process.env.DATABASE_URL) process.exit(1);
 
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   const hash = await bcrypt.hash(password, 10);
