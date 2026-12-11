@@ -77,7 +77,10 @@ export default function PanelCliente() {
           )}
         >
           <CalendarClock size={20} className="shrink-0" />
-          {textoVencimiento(cuota.diasRestantes)} Podés renovarla en recepción.
+          <span className="flex-1">{textoVencimiento(cuota.diasRestantes)} Podés renovarla en recepción o por transferencia.</span>
+          <Link href="/dashboard/user/pagar" className="shrink-0 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20">
+            Pagar ahora
+          </Link>
         </div>
       )}
 
@@ -195,7 +198,14 @@ export default function PanelCliente() {
           )}
         </Card>
 
-        <Card titulo="Mis pagos">
+        <Card
+          titulo="Mis pagos"
+          accion={
+            <Link href="/dashboard/user/pagar" className="text-xs font-semibold text-red-400 hover:underline">
+              Pagar cuota
+            </Link>
+          }
+        >
           {user.pagos.length === 0 ? (
             <p className="text-sm text-neutral-500">Sin pagos registrados.</p>
           ) : (

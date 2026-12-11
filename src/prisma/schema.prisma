@@ -34,6 +34,7 @@ model User {
   rutinas             Rutina[]             @relation("RutinaCliente")
   rutinasCreadas      Rutina[]             @relation("RutinaEntrenador")
   registros           RegistroEjercicio[]
+  comprobantes        Comprobante[]
   passwordResetTokens PasswordResetToken[]
 }
 
@@ -46,6 +47,59 @@ model Pago {
   metodo          String?
   userId          String
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Plan que se cobró (si se eligió uno)
+  planId          String?
+  plan            Plan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  // Comprobante de transferencia del que salió este pago (si lo mandó el cliente)
+  comprobante     Comprobante?
+}
+
+// Planes y precios que arma el administrador. Se muestran en la web y el cliente
+// elige uno al pagar por transferencia.
+model Plan {
+  id           String        @id @default(cuid())
+  nombre       String
+  precio       Float
+  // Cuánto dura lo que se paga: cantidad + unidad ("dias" o "meses")
+  duracion     Int           @default(1)
+  unidad       String        @default("meses")
+  descripcion  String?
+  beneficios   String[]      @default([])
+  // Se resalta en la web como "el más elegido"
+  destacado    Boolean       @default(false)
+  // false = no se ve en la web ni se puede elegir para pagar (queda para el historial)
+  activo       Boolean       @default(true)
+  orden        Int           @default(0)
+  pagos        Pago[]
+  comprobantes Comprobante[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+// Comprobante de transferencia que manda el cliente desde su panel.
+// El administrador lo aprueba (se registra el pago y se renueva la cuota) o lo rechaza.
+model Comprobante {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId     String?
+  plan       Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+  // Copia del plan al momento de mandarlo (por si después cambia el precio o se borra)
+  planNombre String
+  monto      Float
+  // Foto (achicada en el navegador) o PDF, guardado como data URL
+  archivo    String
+  nota       String?
+  // "PENDIENTE", "APROBADO" o "RECHAZADO"
+  estado     String    @default("PENDIENTE")
+  motivo     String?
+  pagoId     String?   @unique
+  pago       Pago?     @relation(fields: [pagoId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  revisadoAt DateTime?
+
+  @@index([estado])
+  @@index([userId])
 }
 
 model Asistencia {
@@ -183,5 +237,14 @@ model Configuracion {
   mostrarRutina Boolean     @default(true)
   tituloKiosco  String      @default("Bienvenido a Wolf Gym")
   mensajeKiosco String      @default("Tocá el botón y marcá tu DNI para registrar tu ingreso.")
+  // Datos para pagar por transferencia (los ve el cliente al pagar y la web)
+  pagoAlias     String      @default("")
+  pagoCbu       String      @default("")
+  pagoTitular   String      @default("")
+  pagoBanco     String      @default("")
+  pagoCuit      String      @default("")
+  pagoNota      String      @default("Transferí el monto del plan y mandanos el comprobante desde tu cuenta. Lo revisamos y tu cuota se renueva sola.")
+  // WhatsApp del gimnasio (con código de país, sin +). Lo usan la web y el botón de consultas.
+  whatsapp      String      @default("5493884296102")
   updatedAt     DateTime    @updatedAt
 }

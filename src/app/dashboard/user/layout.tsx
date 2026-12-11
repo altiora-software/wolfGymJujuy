@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Home, LayoutTemplate, TrendingUp } from "lucide-react";
+import { ClipboardList, CreditCard, Home, LayoutTemplate, TrendingUp } from "lucide-react";
 import PanelShell from "@/app/components/panel/PanelShell";
 
 export default function UserLayout({ children }: { children: React.ReactNode }) {
@@ -10,6 +10,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         { href: "/dashboard/user/progreso", label: "Mi progreso", icono: TrendingUp },
         { href: "/dashboard/user/plantillas", label: "Rutinas del gym", icono: LayoutTemplate },
         { href: "/dashboard/user/rutina", label: "Armar mi rutina", icono: ClipboardList },
+        { href: "/dashboard/user/pagar", label: "Pagar mi cuota", icono: CreditCard },
       ]}>
       {children}
     </PanelShell>
