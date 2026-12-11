@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { asignarPlantilla } from "@/lib/datos";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function POST(_req: Request, { params }: Ctx) {
+export async function POST(req: Request, { params }: Ctx) {
   const { sesion, error } = await exigirRol("USER");
   if (error) return error;
   const { id } = await params;
@@ -17,5 +18,6 @@ export async function POST(_req: Request, { params }: Ctx) {
   if (!publica) return NextResponse.json({ message: "No encontramos esa rutina." }, { status: 404 });
 
   await asignarPlantilla(id, [sesion.id], { entrenadorId: null, propia: true });
+  registrarEvento({ tipo: "plantilla_usada", sesion, req, datos: { plantillaId: id } });
   return NextResponse.json({ success: true });
 }

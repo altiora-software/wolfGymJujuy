@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { exigirRol } from "@/lib/auth";
 import { asignarPlantilla } from "@/lib/datos";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,7 @@ export async function POST(req: Request, { params }: Ctx) {
     { entrenadorId: sesion.role === "TRAINER" ? sesion.id : null, propia: false }
   );
   if (n == null) return NextResponse.json({ message: "No encontramos esa rutina." }, { status: 404 });
+  registrarEvento({ tipo: "plantilla_asignada", sesion, req, datos: { plantillaId: id, clientes: n } });
 
   // Igual que al armar una rutina: si el cliente no tenía entrenador, queda con quien se la asignó
   if (sesion.role === "TRAINER") {

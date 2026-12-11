@@ -10,6 +10,7 @@ import { esquemaDni, rutinaDelDia } from "@/lib/datos";
 import { estadoCuota, inicioDiaAR } from "@/lib/membresia";
 import { obtenerConfiguracion } from "@/lib/configuracion";
 import { motivacionCliente } from "@/lib/motivacion";
+import { registrarEvento } from "@/lib/analitica";
 
 export const runtime = "nodejs";
 
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
       if (abierta) {
         const salida = new Date();
         await prisma.asistencia.update({ where: { id: abierta.id }, data: { salida } });
+        registrarEvento({ tipo: "kiosco_salida", sesion: { id: user.id, role: user.role }, ruta: "/ingreso", dispositivo: "kiosco" });
         return NextResponse.json({
           success: true,
           tipo: "salida",
@@ -61,6 +63,7 @@ export async function POST(req: Request) {
     }
 
     if (!user.activo) {
+      registrarEvento({ tipo: "kiosco_rechazo", sesion: { id: user.id, role: user.role }, ruta: "/ingreso", dispositivo: "kiosco", datos: { motivo: "inactivo" } });
       return NextResponse.json(
         { success: false, motivo: "inactivo", message: `${user.name}, tu cuenta no está habilitada. Acercate a recepción.` },
         { status: 403 }
@@ -69,6 +72,7 @@ export async function POST(req: Request) {
 
     const cuota = user.role === "USER" ? estadoCuota(user.pagos) : null;
     if (cuota && (cuota.estado === "vencida" || cuota.estado === "sin_pagos")) {
+      registrarEvento({ tipo: "kiosco_rechazo", sesion: { id: user.id, role: user.role }, ruta: "/ingreso", dispositivo: "kiosco", datos: { motivo: cuota.estado } });
       return NextResponse.json(
         {
           success: false,
@@ -88,6 +92,7 @@ export async function POST(req: Request) {
       yaIngresoHoy = Boolean(await prisma.asistencia.findFirst({ where: { userId: user.id, fecha: { gte: hoy } } }));
     }
     if (!yaIngresoHoy) await prisma.asistencia.create({ data: { userId: user.id } });
+    registrarEvento({ tipo: "kiosco_entrada", sesion: { id: user.id, role: user.role }, ruta: "/ingreso", dispositivo: "kiosco", datos: { repetida: yaIngresoHoy } });
 
     const rutina = user.role === "USER" && config.mostrarRutina ? await rutinaDelDia(user.id) : null;
 

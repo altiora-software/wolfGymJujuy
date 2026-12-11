@@ -1,11 +1,12 @@
 "use client";
 
-import { BadgeDollarSign, ClipboardList, CreditCard, DoorOpen, LayoutDashboard, LayoutTemplate, LibraryBig, Settings, ShieldCheck, UserCog, Users } from "lucide-react";
+import { BadgeDollarSign, ChartColumn, ClipboardList, CreditCard, DoorOpen, LayoutDashboard, LayoutTemplate, LibraryBig, Settings, ShieldCheck, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import PanelShell, { type ItemNav } from "@/app/components/panel/PanelShell";
 
 const items: ItemNav[] = [
   { href: "/dashboard/admin", label: "Resumen", icono: LayoutDashboard, exacto: true },
+  { href: "/dashboard/admin/uso", label: "Uso de la app", icono: ChartColumn },
   { href: "/dashboard/admin/clientes", label: "Clientes", icono: Users },
   { href: "/dashboard/admin/entrenadores", label: "Entrenadores", icono: UserCog },
   { href: "/dashboard/admin/pagos", label: "Pagos y cuotas", icono: CreditCard },
