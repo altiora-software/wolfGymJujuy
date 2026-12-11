@@ -14,13 +14,19 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (error) return error;
   const { id } = await params;
 
-  const actual = await prisma.ejercicioBase.findUnique({ where: { id }, select: { id: true, imagen: true } });
+  const actual = await prisma.ejercicioBase.findUnique({ where: { id }, select: { id: true, imagen: true, imagenFin: true } });
   if (!actual) return NextResponse.json({ message: "Ejercicio no encontrado." }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
-  // Si la imagen no cambió, el navegador manda el link corto (/api/ejercicios/...): conservamos la guardada
-  const imagenSinCambios = typeof body?.imagen === "string" && body.imagen.startsWith(`/api/ejercicios/${id}/imagen`);
-  const parsed = esquemaEjercicioBase.safeParse(imagenSinCambios ? { ...body, imagen: null } : body);
+  // Si una foto subida no cambió, el navegador manda el link corto (/api/ejercicios/...): conservamos la guardada
+  const sinCambios = (v: unknown) => typeof v === "string" && v.startsWith(`/api/ejercicios/${id}/imagen`);
+  const imagenSinCambios = sinCambios(body?.imagen);
+  const imagenFinSinCambios = sinCambios(body?.imagenFin);
+  const parsed = esquemaEjercicioBase.safeParse({
+    ...body,
+    imagen: imagenSinCambios ? null : body?.imagen,
+    imagenFin: imagenFinSinCambios ? null : body?.imagenFin,
+  });
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0].message }, { status: 400 });
 
   const d = parsed.data;
@@ -37,6 +43,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
         grupo: d.grupo,
         descripcion: d.descripcion ?? null,
         imagen: imagenSinCambios ? actual.imagen : (d.imagen ?? null),
+        imagenFin: imagenFinSinCambios ? actual.imagenFin : (d.imagenFin ?? null),
         videoUrl: d.videoUrl ?? null,
       },
     });

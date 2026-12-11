@@ -171,6 +171,22 @@ async function main() {
     ok("Ve al cliente en su lista", JSON.stringify(mis.json).includes(clienteId), mis.json);
     const cat = await entrenador("GET", "/api/ejercicios");
     ok("Ve el catálogo de ejercicios", cat.status === 200 && cat.json.ejercicios?.length > 0, cat.json);
+    const comun = (cat.json.ejercicios ?? []).find((e: { nombre: string }) => e.nombre === "Sentadilla");
+    ok("Los ejercicios comunes traen fotos reales", comun?.imagen && comun?.imagenFin, comun);
+    if (comun?.imagen?.startsWith("/")) {
+      const f = await fetch(`${URL_BASE}${comun.imagen}`);
+      ok("Las fotos incluidas se sirven", f.status === 200, f.status);
+    }
+    const bib = await entrenador("GET", "/api/ejercicios/biblioteca");
+    ok("Lee la biblioteca abierta de ejercicios", bib.status === 200 && bib.json.ejercicios?.length > 500, bib.status);
+    const curl = (bib.json.ejercicios ?? []).find((e: { id: string }) => e.id === "Hammer_Curls");
+    if (curl) {
+      const imp = await entrenador("POST", "/api/ejercicios/biblioteca", { id: curl.id, nombre: `${PREFIJO} Martillo importado`, grupo: "brazos" });
+      ok("Importa un ejercicio de la biblioteca con sus dos fotos", imp.status === 201, imp.json);
+      const otra = await entrenador("GET", "/api/ejercicios");
+      const importado = (otra.json.ejercicios ?? []).find((e: { id: string }) => e.id === imp.json.id);
+      ok("Queda con foto de inicio y de final", importado?.imagen && importado?.imagenFin, importado);
+    }
     const EJ = `${PREFIJO} Sentadilla búlgara`;
     const nuevoEj = await entrenador("POST", "/api/ejercicios", {
       nombre: EJ,

@@ -7,6 +7,8 @@ import { cx } from "./ui";
 export type MediaEjercicio = {
   grupo: string;
   imagen: string | null;
+  /** Foto del final del movimiento: se alterna con `imagen` como un GIF */
+  imagenFin?: string | null;
   videoUrl: string | null;
   descripcion: string | null;
 };
@@ -27,6 +29,38 @@ export function iconoGrupo(grupo: string | null | undefined): LucideIcon {
   return ICONOS[grupo as Grupo] ?? Activity;
 }
 
+/** Foto de un ejercicio; si tiene foto de inicio y de final, las alterna como un GIF. */
+export function ImagenEjercicio({
+  imagen,
+  imagenFin,
+  nombre,
+  className,
+  ajuste = "object-cover",
+}: {
+  imagen: string;
+  imagenFin?: string | null;
+  nombre: string;
+  className?: string;
+  ajuste?: "object-cover" | "object-contain";
+}) {
+  /* eslint-disable @next/next/no-img-element -- imágenes de links externos o subidas, sin dominios fijos */
+  return (
+    <span className={cx("relative block shrink-0 overflow-hidden bg-white/5", className)}>
+      <img src={imagen} alt={nombre} loading="lazy" className={cx("absolute inset-0 h-full w-full", ajuste)} />
+      {imagenFin && (
+        <img
+          src={imagenFin}
+          alt=""
+          aria-hidden
+          loading="lazy"
+          className={cx("absolute inset-0 h-full w-full animate-alternar motion-reduce:hidden", ajuste)}
+        />
+      )}
+    </span>
+  );
+  /* eslint-enable @next/next/no-img-element */
+}
+
 /** Imagen del ejercicio o, si no tiene, el ícono de su grupo muscular. */
 export function MiniaturaEjercicio({
   media,
@@ -34,16 +68,13 @@ export function MiniaturaEjercicio({
   className = "h-12 w-12",
   iconoSize = 20,
 }: {
-  media: Pick<MediaEjercicio, "grupo" | "imagen"> | null | undefined;
+  media: Pick<MediaEjercicio, "grupo" | "imagen" | "imagenFin"> | null | undefined;
   nombre: string;
   className?: string;
   iconoSize?: number;
 }) {
   if (media?.imagen) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- imágenes de links externos o subidas, sin dominios fijos
-      <img src={media.imagen} alt={nombre} loading="lazy" className={cx("shrink-0 rounded-lg bg-white/5 object-cover", className)} />
-    );
+    return <ImagenEjercicio imagen={media.imagen} imagenFin={media.imagenFin} nombre={nombre} className={cx("rounded-lg", className)} />;
   }
   return (
     <span className={cx("flex shrink-0 items-center justify-center rounded-lg bg-red-600/10 text-red-400 ring-1 ring-red-500/20", className)}>

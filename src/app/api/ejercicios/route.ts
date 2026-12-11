@@ -9,7 +9,7 @@ import { enlazarPorNombre, esquemaEjercicioBase } from "./comun";
 
 export const runtime = "nodejs";
 
-const select = { id: true, nombre: true, grupo: true, descripcion: true, imagen: true, videoUrl: true, updatedAt: true, _count: { select: { ejercicios: true } } };
+const select = { id: true, nombre: true, grupo: true, descripcion: true, imagen: true, imagenFin: true, videoUrl: true, updatedAt: true, _count: { select: { ejercicios: true } } };
 
 export async function GET() {
   const { error } = await exigirRol("USER", "TRAINER", "ADMIN");
@@ -18,7 +18,7 @@ export async function GET() {
   await asegurarCatalogo();
   const ejercicios = await prisma.ejercicioBase.findMany({ select, orderBy: { nombre: "asc" } });
   return NextResponse.json({
-    ejercicios: ejercicios.map(({ _count, ...e }) => ({ ...e, imagen: urlImagen(e), usos: _count.ejercicios })),
+    ejercicios: ejercicios.map(({ _count, ...e }) => ({ ...e, imagen: urlImagen(e), imagenFin: urlImagen(e, "imagenFin"), usos: _count.ejercicios })),
   });
 }
 
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 
   const creado = await prisma.$transaction(async (tx) => {
     const e = await tx.ejercicioBase.create({
-      data: { nombre: d.nombre, clave, grupo: d.grupo, descripcion: d.descripcion ?? null, imagen: d.imagen ?? null, videoUrl: d.videoUrl ?? null },
+      data: { nombre: d.nombre, clave, grupo: d.grupo, descripcion: d.descripcion ?? null, imagen: d.imagen ?? null, imagenFin: d.imagenFin ?? null, videoUrl: d.videoUrl ?? null },
     });
     // Los ejercicios ya cargados en rutinas con ese nombre pasan a mostrar la imagen y el video
     await enlazarPorNombre(tx, e.id, d.nombre);

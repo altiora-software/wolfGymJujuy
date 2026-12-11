@@ -113,6 +113,8 @@ model EjercicioBase {
   descripcion String?
   // URL de una imagen o GIF, o una foto subida (se guarda como data URL ya achicada)
   imagen      String?
+  // Segunda imagen (final del movimiento): si está, se alterna con la primera como un GIF
+  imagenFin   String?
   // Link de YouTube o de un archivo de video (.mp4)
   videoUrl    String?
   ejercicios  Ejercicio[]

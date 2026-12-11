@@ -34,6 +34,7 @@ export type EjercicioCatalogo = {
   nombre: string;
   grupo: string;
   imagen: string | null;
+  imagenFin?: string | null;
   videoUrl: string | null;
   descripcion: string | null;
 };

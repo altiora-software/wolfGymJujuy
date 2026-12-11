@@ -3,7 +3,7 @@
 // con la imagen o ícono de cada uno y, al tocarlo, la técnica en video.
 import { useState } from "react";
 import { ChevronDown, Dumbbell, PlayCircle } from "lucide-react";
-import { MiniaturaEjercicio, VideoEjercicio, type MediaEjercicio } from "./MediaEjercicio";
+import { ImagenEjercicio, MiniaturaEjercicio, VideoEjercicio, type MediaEjercicio } from "./MediaEjercicio";
 import { cx } from "./ui";
 
 export type EjercicioVista = {
@@ -101,8 +101,13 @@ export default function VistaRutinaDia({
             {expandido && (
               <div className="space-y-3 border-t border-white/5 p-3">
                 {e.media?.imagen && (
-                  // eslint-disable-next-line @next/next/no-img-element -- imágenes de links externos o subidas
-                  <img src={e.media.imagen} alt={e.nombre} className="max-h-72 w-full rounded-xl bg-black/40 object-contain" />
+                  <ImagenEjercicio
+                    imagen={e.media.imagen}
+                    imagenFin={e.media.imagenFin}
+                    nombre={e.nombre}
+                    ajuste="object-contain"
+                    className="aspect-[3/2] max-h-80 w-full rounded-xl bg-black/40"
+                  />
                 )}
                 {e.media?.descripcion && <p className="text-sm text-neutral-300">{e.media.descripcion}</p>}
                 <VideoEjercicio url={e.media?.videoUrl} nombre={e.nombre} />

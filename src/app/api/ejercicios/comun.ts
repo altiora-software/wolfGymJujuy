@@ -9,19 +9,26 @@ const opcional = <T extends z.ZodType>(s: T) =>
 // Las fotos subidas llegan ya achicadas desde el navegador (unos 50 KB); dejamos margen.
 const MAX_DATA_URL = 600_000;
 
+// Link externo, foto incluida en la app (/ejercicios/...) o foto subida (data URL ya achicada)
+const imagenValida = opcional(
+  z
+    .string()
+    .trim()
+    .refine(
+      (v) =>
+        (/^https?:\/\//i.test(v) && v.length <= 1000) ||
+        /^\/ejercicios\/[\w-]+\.(webp|jpe?g|png|gif)$/.test(v) ||
+        (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v) && v.length <= MAX_DATA_URL),
+      "La imagen tiene que ser un link (https://...) o una foto de hasta unos 400 KB."
+    )
+);
+
 export const esquemaEjercicioBase = z.object({
   nombre: z.string().trim().min(2, "Poné el nombre del ejercicio.").max(80),
   grupo: z.enum(Object.keys(GRUPOS) as [keyof typeof GRUPOS, ...(keyof typeof GRUPOS)[]]),
   descripcion: opcional(z.string().trim().max(500)),
-  imagen: opcional(
-    z
-      .string()
-      .trim()
-      .refine(
-        (v) => (/^https?:\/\//i.test(v) && v.length <= 1000) || (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v) && v.length <= MAX_DATA_URL),
-        "La imagen tiene que ser un link (https://...) o una foto de hasta unos 400 KB."
-      )
-  ),
+  imagen: imagenValida,
+  imagenFin: imagenValida,
   videoUrl: opcional(z.string().trim().max(1000).regex(/^https?:\/\//i, "El video tiene que ser un link (https://...).")),
 });
 

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { diaSemanaAR } from "@/lib/membresia";
-import { CATALOGO_INICIAL, claveEjercicio } from "@/lib/ejercicios";
+import { CATALOGO_INICIAL, claveEjercicio, fotosIniciales } from "@/lib/ejercicios";
 
 export function normalizarDni(valor: unknown) {
   return String(valor ?? "").replace(/\D/g, "");
@@ -21,20 +21,21 @@ export const includeRutina = {
     include: {
       ejercicios: {
         orderBy: { orden: "asc" as const },
-        include: { base: { select: { id: true, grupo: true, imagen: true, videoUrl: true, descripcion: true, updatedAt: true } } },
+        include: { base: { select: { id: true, grupo: true, imagen: true, imagenFin: true, videoUrl: true, descripcion: true, updatedAt: true } } },
       },
     },
   },
   entrenador: { select: { id: true, name: true } },
 };
 
-type BaseConImagen = { id: string; imagen: string | null; updatedAt: Date };
+type BaseConImagen = { id: string; imagen: string | null; imagenFin?: string | null; updatedAt: Date };
 
 /** Las fotos subidas se guardan como data URL: al navegador le mandamos un link corto para no inflar las respuestas. */
-export function urlImagen(base: BaseConImagen) {
-  if (!base.imagen) return null;
-  if (base.imagen.startsWith("data:")) return `/api/ejercicios/${base.id}/imagen?v=${base.updatedAt.getTime()}`;
-  return base.imagen;
+export function urlImagen(base: BaseConImagen, campo: "imagen" | "imagenFin" = "imagen") {
+  const valor = base[campo];
+  if (!valor) return null;
+  if (valor.startsWith("data:")) return `/api/ejercicios/${base.id}/imagen?${campo === "imagenFin" ? "f=1&" : ""}v=${base.updatedAt.getTime()}`;
+  return valor;
 }
 
 type RutinaCruda = NonNullable<Awaited<ReturnType<typeof buscarRutinaActiva>>>;
@@ -55,7 +56,9 @@ export function presentarRutina(rutina: RutinaCruda) {
       ...d,
       ejercicios: d.ejercicios.map(({ base, ...e }) => ({
         ...e,
-        media: base ? { grupo: base.grupo, imagen: urlImagen(base), videoUrl: base.videoUrl, descripcion: base.descripcion } : null,
+        media: base
+          ? { grupo: base.grupo, imagen: urlImagen(base), imagenFin: urlImagen(base, "imagenFin"), videoUrl: base.videoUrl, descripcion: base.descripcion }
+          : null,
       })),
     })),
   };
@@ -66,13 +69,46 @@ export async function rutinaActiva(clienteId: string) {
   return rutina ? presentarRutina(rutina) : null;
 }
 
-/** Si el catálogo está vacío, lo carga con los ejercicios más comunes. */
+let catalogoRevisado = false;
+
+/**
+ * Si el catálogo está vacío, lo carga con los ejercicios más comunes (con fotos reales).
+ * Además, una vez por arranque del servidor, completa las fotos y la técnica de esos ejercicios
+ * si todavía no tienen y nadie los editó (por ejemplo, en bases creadas antes de que existieran las fotos).
+ */
 export async function asegurarCatalogo() {
-  if ((await prisma.ejercicioBase.count()) > 0) return;
-  await prisma.ejercicioBase.createMany({
-    data: CATALOGO_INICIAL.map((e) => ({ nombre: e.nombre, clave: claveEjercicio(e.nombre), grupo: e.grupo })),
-    skipDuplicates: true,
+  if ((await prisma.ejercicioBase.count()) === 0) {
+    await prisma.ejercicioBase.createMany({
+      data: CATALOGO_INICIAL.map((e) => ({
+        nombre: e.nombre,
+        clave: claveEjercicio(e.nombre),
+        grupo: e.grupo,
+        descripcion: e.descripcion,
+        ...fotosIniciales(e.foto),
+      })),
+      skipDuplicates: true,
+    });
+    catalogoRevisado = true;
+    return;
+  }
+  if (catalogoRevisado) return;
+  catalogoRevisado = true;
+  const sinFoto = await prisma.ejercicioBase.findMany({
+    where: { clave: { in: CATALOGO_INICIAL.map((e) => claveEjercicio(e.nombre)) }, OR: [{ imagen: null }, { descripcion: null }] },
+    select: { id: true, clave: true, imagen: true, descripcion: true, createdAt: true, updatedAt: true },
   });
+  // Solo los que nadie editó todavía (si alguien les sacó la foto a propósito, se respeta)
+  for (const b of sinFoto.filter((x) => x.updatedAt.getTime() - x.createdAt.getTime() < 1000)) {
+    const inicial = CATALOGO_INICIAL.find((e) => claveEjercicio(e.nombre) === b.clave);
+    if (!inicial) continue;
+    await prisma.ejercicioBase.update({
+      where: { id: b.id },
+      data: {
+        ...(b.imagen ? {} : fotosIniciales(inicial.foto)),
+        ...(b.descripcion ? {} : { descripcion: inicial.descripcion }),
+      },
+    });
+  }
 }
 
 const textoRutina = (max: number) =>
