@@ -13,6 +13,12 @@ export default {
         foreground: "var(--foreground)",
       },
       keyframes: {
+        // Alterna la foto de inicio y la de final de un ejercicio, como un GIF
+        alternar: {
+          "0%, 40%": { opacity: "0" },
+          "50%, 90%": { opacity: "1" },
+          "100%": { opacity: "0" },
+        },
         aparecer: {
           from: { opacity: "0", transform: "translateY(16px)" },
           to: { opacity: "1", transform: "translateY(0)" },
@@ -58,6 +64,7 @@ export default {
         },
       },
       animation: {
+        alternar: "alternar 2.4s ease-in-out infinite",
         aparecer: "aparecer 0.6s cubic-bezier(0.22, 1, 0.36, 1) both",
         "fade-in": "fade-in 0.3s ease-out both",
         pop: "pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both",

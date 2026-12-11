@@ -24,7 +24,7 @@ export async function GET() {
       asistencias: { where: { fecha: { gte: hoy } }, select: { fecha: true }, take: 1 },
       rutinas: {
         where: { activa: true },
-        select: { id: true, nombre: true, updatedAt: true, _count: { select: { dias: true } } },
+        select: { id: true, nombre: true, propia: true, updatedAt: true, _count: { select: { dias: true } } },
         orderBy: { updatedAt: "desc" },
         take: 1,
       },

@@ -16,7 +16,7 @@ type Cliente = {
   entrenador: string | null;
   cuota: { estado: EstadoCuota; vence: string | null; diasRestantes: number | null };
   vinoHoy: string | null;
-  rutina: { id: string; nombre: string; updatedAt: string; _count: { dias: number } } | null;
+  rutina: { id: string; nombre: string; propia: boolean; updatedAt: string; _count: { dias: number } } | null;
 };
 
 type Respuesta = { yo: { name: string; role: string }; clientes: Cliente[] };
@@ -111,6 +111,7 @@ export default function TrainerHome() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     {c.vinoHoy && <Badge tono="azul">Vino hoy {formatoHora(c.vinoHoy)}</Badge>}
                     {c.entrenador && !c.esMio && <Badge>Con {c.entrenador}</Badge>}
+                    {c.rutina?.propia && <Badge tono="amarillo">Rutina propia</Badge>}
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-4 text-sm">
                     {c.rutina ? (

@@ -97,6 +97,7 @@ async function borrarDatosDePrueba() {
   await prisma.user.deleteMany({
     where: { OR: [{ dni: { in: [DNI, DNI_ENTRENADOR] }, name: { startsWith: PREFIJO } }, { email: EMAIL_ADMIN }] },
   });
+  await prisma.ejercicioBase.deleteMany({ where: { nombre: { startsWith: PREFIJO } } });
 }
 
 // ---------- prueba ----------
@@ -168,6 +169,34 @@ async function main() {
     ok("El entrenador entra con su DNI", tl.status === 200 && tl.json.redirect === "/dashboard/trainer", tl.json);
     const mis = await entrenador("GET", "/api/trainer/clientes");
     ok("Ve al cliente en su lista", JSON.stringify(mis.json).includes(clienteId), mis.json);
+    const cat = await entrenador("GET", "/api/ejercicios");
+    ok("Ve el catálogo de ejercicios", cat.status === 200 && cat.json.ejercicios?.length > 0, cat.json);
+    const comun = (cat.json.ejercicios ?? []).find((e: { nombre: string }) => e.nombre === "Sentadilla");
+    ok("Los ejercicios comunes traen fotos reales", comun?.imagen && comun?.imagenFin, comun);
+    if (comun?.imagen?.startsWith("/")) {
+      const f = await fetch(`${URL_BASE}${comun.imagen}`);
+      ok("Las fotos incluidas se sirven", f.status === 200, f.status);
+    }
+    const bib = await entrenador("GET", "/api/ejercicios/biblioteca");
+    ok("Lee la biblioteca abierta de ejercicios", bib.status === 200 && bib.json.ejercicios?.length > 500, bib.status);
+    const curl = (bib.json.ejercicios ?? []).find((e: { id: string }) => e.id === "Hammer_Curls");
+    if (curl) {
+      const imp = await entrenador("POST", "/api/ejercicios/biblioteca", { id: curl.id, nombre: `${PREFIJO} Martillo importado`, grupo: "brazos" });
+      ok("Importa un ejercicio de la biblioteca con sus dos fotos", imp.status === 201, imp.json);
+      const otra = await entrenador("GET", "/api/ejercicios");
+      const importado = (otra.json.ejercicios ?? []).find((e: { id: string }) => e.id === imp.json.id);
+      ok("Queda con foto de inicio y de final", importado?.imagen && importado?.imagenFin, importado);
+    }
+    const EJ = `${PREFIJO} Sentadilla búlgara`;
+    const nuevoEj = await entrenador("POST", "/api/ejercicios", {
+      nombre: EJ,
+      grupo: "piernas",
+      imagen: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      videoUrl: "https://youtu.be/dQw4w9WgXcQ",
+    });
+    ok("Carga un ejercicio con foto y video", nuevoEj.status === 201, nuevoEj.json);
+    const repetido = await entrenador("POST", "/api/ejercicios", { nombre: EJ.toUpperCase(), grupo: "piernas" });
+    ok("No deja repetir el nombre", repetido.status === 409, repetido.json);
     const rutina = await entrenador("PUT", `/api/trainer/rutinas/${clienteId}`, {
       nombre: `${PREFIJO} Rutina`,
       objetivo: "Fuerza",
@@ -177,12 +206,20 @@ async function main() {
           titulo: "Piernas",
           ejercicios: [
             { nombre: "Sentadilla", series: 4, repeticiones: "10", peso: "60 kg", descanso: "90 s" },
-            { nombre: "Prensa", series: 3, repeticiones: "12" },
+            { nombre: EJ.toLowerCase(), series: 3, repeticiones: "12" },
           ],
         },
       ],
     });
     ok("Guarda una rutina con el día de hoy", rutina.status === 200, rutina.json);
+    const ejGuardado = rutina.json.rutina?.dias?.[0]?.ejercicios?.[1];
+    ok(
+      "El ejercicio queda enlazado al catálogo con su imagen y video",
+      ejGuardado?.media?.imagen?.startsWith("/api/ejercicios/") && ejGuardado?.media?.videoUrl && ejGuardado?.media?.grupo === "piernas",
+      ejGuardado
+    );
+    const foto = await fetch(`${URL_BASE}${ejGuardado?.media?.imagen}`);
+    ok("La foto subida se puede ver", foto.status === 200 && foto.headers.get("content-type") === "image/png", foto.status);
     const prohibido = await entrenador("GET", "/api/admin/resumen");
     ok("El entrenador no puede ver el panel de admin", prohibido.status === 403, prohibido.json);
 
@@ -191,6 +228,7 @@ async function main() {
     ok("Marca la entrada", e1.status === 200 && e1.json.tipo === "entrada" && !e1.json.yaIngresoHoy, e1.json);
     ok("Muestra la cuota al día", e1.json.cuota?.estado === "al_dia", e1.json.cuota);
     ok("Muestra la rutina de hoy", e1.json.rutina?.delDia?.ejercicios?.length === 2, e1.json.rutina);
+    ok("Con la imagen de cada ejercicio", !!e1.json.rutina?.delDia?.ejercicios?.[1]?.media?.imagen, e1.json.rutina?.delDia);
     ok("No abre sesión en el kiosco", !(await kiosco("GET", "/api/user/me")).json?.user);
     const e2 = await kiosco("POST", "/api/ingreso", { dni: DNI });
     ok("La segunda vez avisa que ya estaba registrado", e2.json.yaIngresoHoy === true, e2.json);
@@ -217,6 +255,30 @@ async function main() {
     ok("Ve sus ingresos", me.json.user?.asistencias?.length >= 2, me.json.user?.asistencias);
     const ajeno = await alumno("GET", "/api/admin/usuarios");
     ok("No puede ver datos del admin", ajeno.status === 403, ajeno.json);
+    const catCliente = await alumno("GET", "/api/ejercicios");
+    ok("Ve el catálogo para armar su rutina", catCliente.status === 200 && catCliente.json.ejercicios?.length > 0, catCliente.json);
+    const editaCat = await alumno("POST", "/api/ejercicios", { nombre: `${PREFIJO} Trampa`, grupo: "general" });
+    ok("No puede tocar el catálogo", editaCat.status === 403, editaCat.json);
+    const propia = await alumno("PUT", "/api/user/rutina", {
+      nombre: `${PREFIJO} Mi rutina`,
+      dias: [
+        { diaSemana: 1, titulo: "Tren superior", ejercicios: [{ nombre: "Press de banca", series: 4, repeticiones: "10" }, { nombre: "Mi ejercicio inventado", series: 3 }] },
+        { diaSemana: 4, ejercicios: [{ nombre: EJ, series: 4, repeticiones: "8" }] },
+      ],
+    });
+    ok("Arma su propia rutina sin entrenador", propia.status === 200 && propia.json.rutina?.propia === true && propia.json.rutina?.entrenador === null, propia.json);
+    ok(
+      "Los ejercicios del catálogo traen su multimedia y los inventados no",
+      propia.json.rutina?.dias?.[0]?.ejercicios?.[0]?.media?.grupo === "pecho" && propia.json.rutina?.dias?.[0]?.ejercicios?.[1]?.media === null,
+      propia.json.rutina?.dias
+    );
+    const me2 = await alumno("GET", "/api/user/me");
+    ok("Su panel muestra la rutina nueva", me2.json.rutina?.nombre === `${PREFIJO} Mi rutina` && me2.json.rutina?.dias?.length === 2, me2.json.rutina);
+    const vistaEntrenador = await entrenador("GET", "/api/trainer/clientes");
+    const fila = (vistaEntrenador.json.clientes ?? []).find((c: { id: string }) => c.id === clienteId);
+    ok("El entrenador ve que es una rutina propia", fila?.rutina?.propia === true, fila);
+    const malaRutina = await alumno("PUT", "/api/user/rutina", { nombre: "X", dias: [] });
+    ok("Valida la rutina", malaRutina.status === 400, malaRutina.json);
 
     titulo("8. Panel del admin");
     const asis = await admin("GET", `/api/admin/asistencias?fecha=${hoyInput()}`);
