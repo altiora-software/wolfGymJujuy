@@ -15,6 +15,8 @@ export type ItemNav = {
   label: string;
   icono: LucideIcon;
   exacto?: boolean;
+  /** Nombre corto para la barra inferior del celular */
+  corto?: string;
 };
 
 type Sesion = { sesion: { name: string; role: "ADMIN" | "TRAINER" | "USER" } };
@@ -25,11 +27,14 @@ export default function PanelShell({
   seccion,
   items,
   extra,
+  barraInferior,
   children,
 }: {
   seccion: string;
   items: ItemNav[];
   extra?: ReactNode;
+  /** En el celular muestra estos accesos fijos abajo, como una app (el menú sigue arriba para el resto) */
+  barraInferior?: ItemNav[];
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -38,10 +43,13 @@ export default function PanelShell({
   const { data } = useApi<Sesion>("/api/auth/sesion");
   const sesion = data?.sesion;
 
+  const esActivo = ({ href, exacto }: ItemNav) => (exacto ? pathname === href : pathname === href || pathname.startsWith(href + "/"));
+
   const nav = (
     <nav className="flex flex-col gap-1">
-      {items.map(({ href, label, icono: Icono, exacto }) => {
-        const activo = exacto ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+      {items.map((item) => {
+        const { href, label, icono: Icono } = item;
+        const activo = esActivo(item);
         return (
           <Link
             key={href}
@@ -141,9 +149,35 @@ export default function PanelShell({
 
       {cambiandoClave && <CambiarContrasena modo="propia" onCerrar={() => setCambiandoClave(false)} />}
 
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10">{children}</div>
+      <main className={cx("lg:pl-64", barraInferior && "pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0")}>
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</div>
       </main>
+
+      {/* Barra inferior móvil (estilo app) */}
+      {barraInferior && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-neutral-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden">
+          <div className="mx-auto flex max-w-xl">
+            {barraInferior.map((item) => {
+              const { href, label, corto, icono: Icono } = item;
+              const activo = esActivo(item);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={cx(
+                    "relative flex min-w-0 flex-1 flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-[10px] font-semibold transition active:scale-95",
+                    activo ? "text-white" : "text-neutral-500"
+                  )}
+                >
+                  {activo && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-red-500" />}
+                  <Icono size={21} className={activo ? "text-red-500" : ""} strokeWidth={activo ? 2.4 : 2} />
+                  <span className="w-full truncate text-center">{corto ?? label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

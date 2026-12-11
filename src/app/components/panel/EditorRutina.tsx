@@ -353,8 +353,8 @@ export default function EditorRutina({
                     return { ...x, ejercicios: arr };
                   });
                 return (
-                  <div key={i} className="rounded-xl border border-white/5 bg-neutral-950/50 p-4">
-                    <div className="flex items-center gap-2">
+                  <div key={i} className="rounded-xl border border-white/5 bg-neutral-950/50 p-3 sm:p-4">
+                    <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                       <div className="relative shrink-0" title={porClave.has(claveEjercicio(ej.nombre)) ? "Ejercicio del catálogo" : "Ejercicio libre (sin imagen ni video)"}>
                         <MiniaturaEjercicio media={porClave.get(claveEjercicio(ej.nombre))} nombre={ej.nombre} className="h-10 w-10" iconoSize={18} />
                         <span className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white ring-2 ring-neutral-950">
@@ -365,10 +365,10 @@ export default function EditorRutina({
                         list="ejercicios-catalogo"
                         value={ej.nombre}
                         onChange={(e) => setEj("nombre", e.target.value)}
-                        className={cx(claseInput, "font-medium")}
+                        className={cx(claseInput, "min-w-0 flex-1 basis-[calc(100%-3.5rem)] font-medium sm:basis-auto")}
                         placeholder="Nombre del ejercicio"
                       />
-                      <div className="flex shrink-0">
+                      <div className="ml-auto flex shrink-0">
                         <Boton tamano="sm" variante="fantasma" onClick={() => mover(-1)} disabled={i === 0} aria-label="Subir">
                           <ArrowUp size={14} />
                         </Boton>
@@ -441,7 +441,7 @@ export default function EditorRutina({
         <MensajeError>{errorForm}</MensajeError>
         {aviso && <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{aviso}</p>}
         <div className="flex justify-end">
-          <Boton onClick={guardar} cargando={guardando} disabled={!dias.length}>
+          <Boton onClick={guardar} cargando={guardando} disabled={!dias.length} className="w-full py-3 sm:w-auto sm:py-2.5">
             <Check size={16} /> {guardado ? "Guardada" : tambienA.length ? `Guardar y asignar a ${tambienA.length + 1}` : "Guardar rutina"}
           </Boton>
         </div>

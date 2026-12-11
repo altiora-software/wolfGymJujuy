@@ -9,6 +9,7 @@ import prisma from "@/lib/prisma";
 import { esquemaDni, rutinaDelDia } from "@/lib/datos";
 import { estadoCuota, inicioDiaAR } from "@/lib/membresia";
 import { obtenerConfiguracion } from "@/lib/configuracion";
+import { motivacionCliente } from "@/lib/motivacion";
 
 export const runtime = "nodejs";
 
@@ -90,6 +91,24 @@ export async function POST(req: Request) {
 
     const rutina = user.role === "USER" && config.mostrarRutina ? await rutinaDelDia(user.id) : null;
 
+    // Racha y nivel para festejar en la pantalla (si falla, el ingreso igual queda registrado)
+    let motivacion = null;
+    if (user.role === "USER") {
+      try {
+        const m = await motivacionCliente(user.id);
+        motivacion = {
+          racha: m.racha,
+          diasEntrenados: m.diasEntrenados,
+          diasEstaSemana: m.diasEstaSemana,
+          metaSemanal: m.metaSemanal,
+          nivel: m.nivel.nombre,
+          numeroNivel: m.nivel.numero,
+        };
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       tipo: "entrada",
@@ -99,6 +118,7 @@ export async function POST(req: Request) {
       mostrarRutina: user.role === "USER" && config.mostrarRutina,
       cuota: cuota && config.mostrarCuota ? { estado: cuota.estado, vence: cuota.vence, diasRestantes: cuota.diasRestantes } : null,
       rutina,
+      motivacion,
     });
   } catch (error) {
     console.error(error);

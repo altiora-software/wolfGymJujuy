@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { CalendarClock, Check, Delete, DoorOpen, Dumbbell, Hash, Loader2, LogOut, Moon, ShieldAlert, X } from "lucide-react";
+import { CalendarClock, Check, Delete, DoorOpen, Dumbbell, Flame, Hash, Loader2, LogOut, Moon, ShieldAlert, X } from "lucide-react";
 import VistaRutinaDia, { type EjercicioVista } from "@/app/components/panel/VistaRutinaDia";
 import { DIAS_SEMANA, ZONA_HORARIA, formatoFecha, formatoHora, textoVencimiento, type EstadoCuota } from "@/lib/membresia";
 
@@ -24,7 +24,10 @@ type Entrada = {
     dia: number;
     delDia: { titulo: string | null; ejercicios: EjercicioVista[] } | null;
   } | null;
+  motivacion?: { racha: number; diasEntrenados: number; diasEstaSemana: number; metaSemanal: number; nivel: string; numeroNivel: number } | null;
 };
+
+const HITOS = [10, 25, 50, 75, 100, 150, 200, 250, 300, 365, 400, 500];
 
 type Salida = { success: true; tipo: "salida"; user: Usuario; entrada: string; minutos: number };
 
@@ -362,6 +365,8 @@ function Bienvenida({ datos, restante, onListo }: { datos: Entrada; restante: nu
           {esEntrenador ? `¡Buen turno, ${nombre}!` : `¡Vamos, ${nombre}!`}
         </h1>
 
+        {datos.motivacion && <RachaKiosco m={datos.motivacion} />}
+
         {cuota && (
           <div
             className={`animate-aparecer mt-6 flex items-center gap-3 rounded-2xl p-4 text-left ${
@@ -415,6 +420,36 @@ function Bienvenida({ datos, restante, onListo }: { datos: Entrada; restante: nu
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Racha, días entrenados y nivel del cliente: un empujoncito al entrar. */
+function RachaKiosco({ m }: { m: NonNullable<Entrada["motivacion"]> }) {
+  const hito = HITOS.includes(m.diasEntrenados);
+  const semanaCompleta = m.diasEstaSemana >= m.metaSemanal;
+  return (
+    <div className="animate-aparecer mt-6 rounded-2xl bg-gradient-to-br from-orange-500/20 to-red-600/20 p-4 text-left ring-1 ring-orange-500/30" style={{ animationDelay: "120ms" }}>
+      <div className="flex items-center gap-4">
+        <div className="animate-pop flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 shadow-lg shadow-red-600/40" style={{ animationDelay: "250ms" }}>
+          <Flame size={36} className="animate-flotar text-amber-100" fill="currentColor" strokeWidth={1.5} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-2xl font-black leading-tight">
+            {m.racha} {m.racha === 1 ? "semana" : "semanas"} de racha
+          </p>
+          <p className="text-sm text-orange-100/80">
+            Día #{m.diasEntrenados} en Wolf Gym · Nv {m.numeroNivel} {m.nivel}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-sm font-semibold text-amber-200">
+        {hito
+          ? `¡Hoy cumplís ${m.diasEntrenados} días entrenando! 🏆`
+          : semanaCompleta
+            ? "¡Semana perfecta! Cumpliste tu meta de días. 🎯"
+            : `Esta semana: ${m.diasEstaSemana} de ${m.metaSemanal} días. ¡Vamos por más! 💪`}
+      </p>
     </div>
   );
 }
